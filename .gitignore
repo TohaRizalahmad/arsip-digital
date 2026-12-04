@@ -21,3 +21,6 @@ backup/
 Thumbs.db
 .vscode/settings.json
 node_modules/
+
+# Halaman uji lokal (Tahap 9) — hanya untuk localhost, jangan ikut online
+dev/

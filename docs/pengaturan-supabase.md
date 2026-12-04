@@ -66,7 +66,10 @@ Untuk database baru (misalnya arsip-prod), jalankan berurutan:
 10. `09-log-otomatis.sql` (trigger log tambah/ubah/hapus/pulihkan/hapus permanen arsip; nilai aksi baru `hapus_permanen` & `bersihkan`)
 11. `10-file-sisa.sql` (fungsi `daftar_file_sisa()` & `catat_bersihkan_file()` untuk panel File sisa di Pengaturan, khusus Operator)
 12. `11-cabut-hak-sisa.sql` (cabut hak bawaan TRUNCATE, TRIGGER, REFERENCES dari `authenticated`; TRUNCATE melewati RLS)
-13. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+13. `12-indeks.sql` (indeks foreign key gabungan & indeks daftar arsip; tidak mengubah data)
+14. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+
+> ⚠️ **Folder `supabase/dev-only/` TIDAK BOLEH dijalankan di arsip-prod.** Isinya data contoh untuk uji (mis. `90-data-uji-dev.sql`: 80 arsip `UJI-` fiktif) yang dijalankan sebagai `postgres` sehingga melewati RLS, dan baris log-nya tidak bisa dihapus. File di folder itu bukan bagian dari urutan di atas; jangan disalin ke SQL Editor proyek produksi.
 
 File yang sudah pernah dijalankan tidak perlu dijalankan ulang. Perubahan tabel berikutnya dibuat sebagai file migrasi baru (`01c-...sql`, dst.), bukan dengan mengedit file lama.
 
