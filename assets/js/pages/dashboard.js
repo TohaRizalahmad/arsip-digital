@@ -6,7 +6,7 @@
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
-import { el, ikon, formatAngka, formatTanggal, formatTanggalPanjang, formatUkuran } from "../utils.js";
+import { el, ikon, kartuStatistik, formatAngka, formatTanggal, formatTanggalPanjang, formatUkuran } from "../utils.js";
 import { ARSIP, KATEGORI, KUOTA_STORAGE, arsipTerlihat, cariKategori, kategoriUtama } from "../data-contoh.js";
 
 const sesi = wajibLogin("dashboard");
@@ -93,21 +93,6 @@ function tampilkan(sesi) {
   } else {
     tbody.replaceChildren(...terbaru.map(barisArsip));
   }
-}
-
-function kartuStatistik({ ikon: namaIkon, warna, label, angka, ket }) {
-  return el(
-    "div",
-    { class: "kartu statistik" },
-    el("span", { class: `statistik-ikon ${warna}` }, ikon(namaIkon, 22)),
-    el(
-      "div",
-      { class: "statistik-isi" },
-      el("div", { class: "statistik-label", text: label }),
-      el("div", { class: "statistik-angka", text: angka }),
-      el("div", { class: "statistik-ket", text: ket }),
-    ),
-  );
 }
 
 function kartuKuota() {

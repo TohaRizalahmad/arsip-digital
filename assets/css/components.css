@@ -452,6 +452,19 @@
     justify-self: start;
   }
 
+  .tabel-responsif td.kanan {
+    text-align: left;
+  }
+
+  .tabel-responsif td > .batang {
+    justify-self: stretch;
+    align-self: center;
+  }
+
+  .tabel-responsif .batang-sel {
+    min-width: 0;
+  }
+
   .tabel-responsif td::before {
     content: attr(data-label);
     grid-column: 1;
@@ -1038,6 +1051,255 @@
 .kosong-besar h2 {
   color: var(--teks);
   font-size: 18px;
+}
+
+/* --- Log aktivitas --- */
+.filter-log {
+  grid-template-columns: minmax(180px, 1.4fr) repeat(4, minmax(150px, 1fr)) auto;
+}
+
+@media (max-width: 1240px) {
+  .filter-log {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filter-log .bidang-cari {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .filter-log {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lencana-biru { background: var(--info-muda); color: #1d4ed8; }
+
+/* --- Laporan --- */
+.filter-laporan {
+  grid-template-columns: repeat(3, minmax(160px, 240px));
+  border-bottom: 0;
+}
+
+.kartu + .grid-statistik,
+.kartu.blok {
+  margin-top: 16px;
+}
+
+@media (max-width: 1100px) {
+  .filter-laporan {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .filter-laporan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Grafik kolom (satu seri, tanpa legenda) --- */
+.grafik {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 8px;
+  padding: 20px 20px 8px;
+}
+
+.grafik-sumbu {
+  position: relative;
+  height: 220px;
+  font-size: 11px;
+  color: var(--teks-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.grafik-sumbu span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+
+.grafik-plot {
+  position: relative;
+  height: 220px;
+}
+
+.grafik-garis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--garis);
+}
+
+.grafik-garis.dasar {
+  border-top-color: #cfd1e2;
+}
+
+.grafik-kolom {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kolom {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: default;
+}
+
+/* Area sentuh setinggi plot, lebih besar dari batangnya */
+.kolom:hover,
+.kolom:focus {
+  background: rgba(79, 70, 229, 0.06);
+  outline: none;
+}
+
+.kolom-batang {
+  width: min(28px, 70%);
+  border-radius: 4px 4px 0 0;
+  background: var(--primer);
+}
+
+.kolom:hover .kolom-batang,
+.kolom:focus .kolom-batang {
+  background: var(--primer-tua);
+}
+
+.kolom-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #1e1f36;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.kolom:hover .kolom-tip,
+.kolom:focus .kolom-tip {
+  opacity: 1;
+}
+
+.grafik-label {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--teks-3);
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .grafik {
+    padding: 16px 12px 8px;
+  }
+
+  .grafik-kolom,
+  .grafik-label {
+    gap: 3px;
+  }
+
+  .grafik-label span:nth-child(even) {
+    visibility: hidden;
+  }
+}
+
+/* Tampilan tabel dari data grafik */
+.lipat {
+  border-top: 1px solid var(--garis);
+}
+
+.lipat summary {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primer);
+  cursor: pointer;
+}
+
+/* Kolom angka di tabel: rata kanan, digit sama lebar */
+.tabel .kanan {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabel tfoot td {
+  font-weight: 700;
+  background: #fafbfe;
+  border-top: 1px solid var(--garis);
+}
+
+/* Batang kecil di dalam sel tabel */
+.batang-sel {
+  min-width: 120px;
+}
+
+/* --- Cetak / simpan PDF --- */
+@media print {
+  .sidebar,
+  .sidebar-overlay,
+  .topbar,
+  .kaki-halaman,
+  .filter,
+  .aksi-kepala,
+  .tidak-dicetak {
+    display: none !important;
+  }
+
+  body,
+  .utama {
+    background: #fff;
+    margin: 0;
+  }
+
+  .konten {
+    max-width: none;
+    padding: 0;
+  }
+
+  .kartu {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .lipat[open] summary,
+  .lipat summary {
+    display: none;
+  }
+
+  .lipat > * {
+    display: block;
+  }
+
+  .judul-cetak {
+    display: block !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+.judul-cetak {
+  display: none;
 }
 
 /* --- Bar mode demo (Tahap 6 saja) --- */

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Log Aktivitas · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Log Aktivitas</h1>
+          <p>Siapa melakukan apa dan kapan. Log dicatat otomatis oleh database dan tidak bisa diubah atau dihapus.</p>
+        </div>
+      </div>
+
+      <section class="kartu" aria-label="Daftar log aktivitas">
+        <form class="filter filter-log" id="filter" role="search">
+          <label class="bidang bidang-cari">
+            <span>Cari</span>
+            <span class="input-cari" id="wadah-cari">
+              <input type="search" id="f-cari" maxlength="100" placeholder="Nama pengguna atau judul arsip" autocomplete="off">
+            </span>
+          </label>
+          <label class="bidang">
+            <span>Aksi</span>
+            <select id="f-aksi"></select>
+          </label>
+          <label class="bidang">
+            <span>Pengguna</span>
+            <select id="f-user"></select>
+          </label>
+          <label class="bidang">
+            <span>Dari tanggal</span>
+            <input type="date" id="f-dari">
+          </label>
+          <label class="bidang">
+            <span>Sampai tanggal</span>
+            <input type="date" id="f-sampai">
+          </label>
+          <button type="reset" class="tombol tombol-sekunder" id="tombol-reset">Reset</button>
+        </form>
+
+        <div class="tabel-wadah">
+          <table class="tabel tabel-responsif">
+            <thead>
+              <tr>
+                <th scope="col">Waktu</th>
+                <th scope="col">Pengguna</th>
+                <th scope="col">Aksi</th>
+                <th scope="col">Data</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-log"></tbody>
+          </table>
+        </div>
+
+        <div class="kaki-tabel">
+          <span id="info-halaman" aria-live="polite"></span>
+          <nav class="paginasi" id="paginasi" aria-label="Halaman tabel"></nav>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/log.js"></script>
+</body>
+</html>

@@ -196,6 +196,68 @@ export function inisial(nama) {
   );
 }
 
+export const NAMA_BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+export const NAMA_BULAN_PANJANG = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+// ---------------------------------------------------------------------
+// Komponen kecil bersama
+// ---------------------------------------------------------------------
+
+/**
+ * Tombol paginasi: ‹ 1 … 4 5 6 … 10 ›
+ * @param {HTMLElement} nav
+ * @param {number} halaman  halaman aktif (mulai 1)
+ * @param {number} jumlah   jumlah halaman
+ * @param {(ke: number) => void} keHalaman
+ */
+export function paginasi(nav, halaman, jumlah, keHalaman) {
+  const tombol = (label, ke, opsi = {}) =>
+    el("button", {
+      type: "button",
+      text: label,
+      disabled: opsi.disabled,
+      "aria-current": opsi.aktif ? "page" : null,
+      "aria-label": opsi.aria ?? `Halaman ${label}`,
+      on: { click: () => keHalaman(ke) },
+    });
+
+  const nomor = [];
+  for (let i = 1; i <= jumlah; i++) {
+    if (i === 1 || i === jumlah || Math.abs(i - halaman) <= 1) nomor.push(i);
+    else if (nomor.at(-1) !== "…") nomor.push("…");
+  }
+
+  isi(
+    nav,
+    tombol("‹", halaman - 1, { disabled: halaman <= 1, aria: "Halaman sebelumnya" }),
+    nomor.map((n) =>
+      n === "…"
+        ? el("button", { type: "button", disabled: true, text: "…", "aria-hidden": "true" })
+        : tombol(String(n), n, { aktif: n === halaman }),
+    ),
+    tombol("›", halaman + 1, { disabled: halaman >= jumlah, aria: "Halaman berikutnya" }),
+  );
+}
+
+/** Kartu angka ringkasan (Dashboard, Laporan). */
+export function kartuStatistik({ ikon: namaIkon, warna = "", label, angka, ket = "" }) {
+  return el(
+    "div",
+    { class: "kartu statistik" },
+    el("span", { class: `statistik-ikon ${warna}` }, ikon(namaIkon, 22)),
+    el(
+      "div",
+      { class: "statistik-isi" },
+      el("div", { class: "statistik-label", text: label }),
+      el("div", { class: "statistik-angka", text: angka }),
+      ket ? el("div", { class: "statistik-ket", text: ket }) : null,
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------
 // Notifikasi singkat
 // ---------------------------------------------------------------------

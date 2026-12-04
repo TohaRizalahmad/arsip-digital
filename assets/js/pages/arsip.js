@@ -8,7 +8,7 @@
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip, bisaLihatRahasia } from "../auth.js";
 import { pasangLayout } from "../layout.js";
-import { el, isi, ikon, formatAngka, formatTanggal, isiPilihanKategori, konfirmasi, toast } from "../utils.js";
+import { el, isi, ikon, formatAngka, paginasi, formatTanggal, isiPilihanKategori, konfirmasi, toast } from "../utils.js";
 import { arsipTerlihat, cariKategori, kategoriUtama, pohonKategori } from "../data-contoh.js";
 
 const PER_HALAMAN = 10;
@@ -186,36 +186,10 @@ function mulai(sesi) {
   }
 
   function gambarPaginasi(jumlah) {
-    const nav = document.getElementById("paginasi");
-    const tombol = (label, ke, opsi = {}) =>
-      el("button", {
-        type: "button",
-        text: label,
-        disabled: opsi.disabled,
-        "aria-current": opsi.aktif ? "page" : null,
-        "aria-label": opsi.aria ?? `Halaman ${label}`,
-        on: {
-          click: () => {
-            halaman = ke;
-            gambar();
-          },
-        },
-      });
-
-    const nomor = [];
-    for (let i = 1; i <= jumlah; i++) {
-      if (i === 1 || i === jumlah || Math.abs(i - halaman) <= 1) nomor.push(i);
-      else if (nomor.at(-1) !== "…") nomor.push("…");
-    }
-
-    isi(
-      nav,
-      tombol("‹", halaman - 1, { disabled: halaman === 1, aria: "Halaman sebelumnya" }),
-      nomor.map((n) =>
-        n === "…" ? el("button", { type: "button", disabled: true, text: "…", "aria-hidden": "true" }) : tombol(String(n), n, { aktif: n === halaman }),
-      ),
-      tombol("›", halaman + 1, { disabled: halaman === jumlah, aria: "Halaman berikutnya" }),
-    );
+    paginasi(document.getElementById("paginasi"), halaman, jumlah, (ke) => {
+      halaman = ke;
+      gambar();
+    });
   }
 
   function simpanKeUrl() {

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Laporan · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <p class="judul-cetak" id="judul-cetak"></p>
+
+      <div class="kepala-halaman">
+        <div>
+          <h1>Laporan</h1>
+          <p id="sub-laporan">Rekap arsip per kategori dan per bulan.</p>
+        </div>
+        <div class="aksi-kepala">
+          <button type="button" class="tombol tombol-sekunder" id="tombol-excel">Ekspor Excel</button>
+          <button type="button" class="tombol tombol-primer" id="tombol-cetak">Cetak / PDF</button>
+        </div>
+      </div>
+
+      <section class="kartu" aria-label="Filter laporan">
+        <form class="filter filter-laporan" id="filter">
+          <label class="bidang">
+            <span>Tahun</span>
+            <select id="f-tahun"></select>
+          </label>
+          <label class="bidang">
+            <span>Kategori</span>
+            <select id="f-kategori"></select>
+          </label>
+          <label class="bidang">
+            <span>Sifat</span>
+            <select id="f-sifat">
+              <option value="">Semua</option>
+              <option value="biasa">Biasa</option>
+              <option value="rahasia">Rahasia</option>
+            </select>
+          </label>
+        </form>
+      </section>
+
+      <section class="grid-statistik grid-statistik-laporan" id="statistik" aria-label="Ringkasan"></section>
+
+      <section class="kartu blok" aria-labelledby="judul-bulan">
+        <div class="kartu-kepala">
+          <h2 id="judul-bulan">Arsip per bulan</h2>
+        </div>
+        <div id="grafik-bulan"></div>
+        <details class="lipat" id="lipat-bulan">
+          <summary>Tampilkan sebagai tabel</summary>
+          <div class="tabel-wadah">
+            <table class="tabel">
+              <thead><tr><th scope="col">Bulan</th><th scope="col" class="kanan">Jumlah arsip</th></tr></thead>
+              <tbody id="tabel-bulan"></tbody>
+              <tfoot id="total-bulan"></tfoot>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="kartu blok" aria-labelledby="judul-kategori">
+        <div class="kartu-kepala">
+          <h2 id="judul-kategori">Rekap per kategori</h2>
+        </div>
+        <div class="tabel-wadah">
+          <table class="tabel tabel-responsif">
+            <thead>
+              <tr>
+                <th scope="col">Kategori</th>
+                <th scope="col" class="kanan">Biasa</th>
+                <th scope="col" class="kanan">Rahasia</th>
+                <th scope="col" class="kanan">Jumlah</th>
+                <th scope="col" class="kanan">Ukuran file</th>
+                <th scope="col">Proporsi</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-kategori"></tbody>
+            <tfoot id="total-kategori"></tfoot>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/laporan.js"></script>
+</body>
+</html>
