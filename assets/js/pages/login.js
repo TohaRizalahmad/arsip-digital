@@ -4,7 +4,7 @@
 
 import { el, ikon, pasangLihatPassword, tombolTema } from "../utils.js";
 import { supabase } from "../supabase.js";
-import { daftarPengumuman } from "../pengumuman.js";
+import { pasangPengumumanLogin } from "../pengumuman.js";
 import { ambilSesi, masuk, catatLogin, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
 const param = new URLSearchParams(location.search);
@@ -41,8 +41,7 @@ supabase
   .rpc("pengumuman_login")
   .then(({ data, error }) => {
     if (error) return console.error(error);
-    const daftar = daftarPengumuman(Array.isArray(data) ? data : [], "Pengumuman sekolah");
-    if (daftar) document.getElementById("pengumuman-login").replaceChildren(daftar);
+    pasangPengumumanLogin(document.getElementById("pengumuman-login"), data);
   });
 
 // --- Tampilkan / sembunyikan password (komponen bersama) ---

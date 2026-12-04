@@ -2450,3 +2450,73 @@
     padding: 14px;
   }
 }
+
+/* --- Pengumuman di atas kartu login (terpisah dari kartu) --- */
+.pengumuman-login {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px; /* sejajar .login-kartu */
+}
+
+.pengumuman-login[hidden] {
+  display: none;
+}
+
+.pengumuman-login .pengumuman {
+  box-shadow: var(--bayang);
+}
+
+.pengumuman-lainnya summary {
+  padding: 6px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primer);
+  cursor: pointer;
+}
+
+.pengumuman-sisa {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tombol-selengkapnya {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primer);
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .pengumuman-login {
+    gap: 6px;
+  }
+
+  .pengumuman-login .pengumuman {
+    padding: 10px 12px;
+  }
+
+  .pengumuman-login .pengumuman-teks strong,
+  .pengumuman-login .pengumuman-teks p {
+    font-size: 13px;
+  }
+
+  /* Teks panjang dipotong 3 baris; dibuka lewat "Baca selengkapnya" */
+  .pengumuman-login .pengumuman-teks p {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .pengumuman-login .pengumuman-teks p.terbuka {
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+}
