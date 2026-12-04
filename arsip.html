@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Data Arsip · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Data Arsip</h1>
+          <p id="ringkasan">Memuat…</p>
+        </div>
+        <a href="arsip-form.html" class="tombol tombol-primer" id="tombol-tambah">Tambah Arsip</a>
+      </div>
+
+      <section class="kartu" aria-label="Daftar arsip">
+        <form class="filter" id="filter" role="search">
+          <label class="bidang bidang-cari">
+            <span>Cari</span>
+            <span class="input-cari" id="wadah-cari">
+              <input type="search" id="f-cari" maxlength="100" placeholder="Judul, nomor, atau asal/tujuan" autocomplete="off">
+            </span>
+          </label>
+          <label class="bidang">
+            <span>Kategori</span>
+            <select id="f-kategori"></select>
+          </label>
+          <label class="bidang">
+            <span>Tahun</span>
+            <select id="f-tahun"></select>
+          </label>
+          <label class="bidang" id="bidang-sifat">
+            <span>Sifat</span>
+            <select id="f-sifat">
+              <option value="">Semua</option>
+              <option value="biasa">Biasa</option>
+              <option value="rahasia">Rahasia</option>
+            </select>
+          </label>
+          <button type="reset" class="tombol tombol-sekunder" id="tombol-reset">Reset</button>
+        </form>
+
+        <div class="tabel-wadah">
+          <table class="tabel tabel-responsif">
+            <thead>
+              <tr>
+                <th scope="col">Judul</th>
+                <th scope="col">Kategori</th>
+                <th scope="col">Tanggal</th>
+                <th scope="col">Asal / Tujuan</th>
+                <th scope="col">Sifat</th>
+                <th scope="col"><span class="sr-only">Aksi</span></th>
+              </tr>
+            </thead>
+            <tbody id="tabel-arsip"></tbody>
+          </table>
+        </div>
+
+        <div class="kaki-tabel">
+          <span id="info-halaman" aria-live="polite"></span>
+          <nav class="paginasi" id="paginasi" aria-label="Halaman tabel"></nav>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/arsip.js"></script>
+</body>
+</html>

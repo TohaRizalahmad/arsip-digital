@@ -126,3 +126,29 @@ export function tujuanSetelahLogin(next) {
 export function bolehBuka(halaman, peran) {
   return HAK_HALAMAN[halaman]?.includes(peran) ?? false;
 }
+
+// ---------------------------------------------------------------------
+// Hak TAMPILAN untuk tombol (cermin dari 02-rls.sql). Hanya menentukan
+// tombol mana yang muncul; database tetap yang memutuskan.
+// ---------------------------------------------------------------------
+
+/** Edit arsip: Operator semua; Kepsek/Staf hanya buatannya sendiri yang belum dihapus; Staf bukan Rahasia. */
+export function bisaUbahArsip(arsip, sesi) {
+  if (!arsip || !sesi) return false;
+  if (sesi.peran === "operator") return true;
+  return (
+    arsip.dibuat_oleh === sesi.id &&
+    arsip.dihapus_pada === null &&
+    (!arsip.rahasia || sesi.peran === "kepsek")
+  );
+}
+
+/** Hapus ke Tempat Sampah: hanya Operator. */
+export function bisaHapusArsip(sesi) {
+  return sesi?.peran === "operator";
+}
+
+/** Boleh melihat / memilih tanda Rahasia di filter. */
+export function bisaLihatRahasia(sesi) {
+  return sesi?.peran === "operator" || sesi?.peran === "kepsek";
+}

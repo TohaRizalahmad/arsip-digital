@@ -5,7 +5,7 @@
 // tetap RLS di database.
 // =====================================================================
 
-import { el, ikon, inisial, NAMA_PERAN } from "./utils.js";
+import { el, isi, ikon, inisial, NAMA_PERAN, tampilkanPesanKilat } from "./utils.js";
 import { MODE_DEMO, PERAN, bolehBuka, keluar, simpanSesi } from "./auth.js";
 import { UNIT } from "./data-contoh.js";
 
@@ -46,6 +46,7 @@ export function pasangLayout(sesi, { halaman, judul }) {
   buatTopbar(sesi, judul);
   document.title = `${judul} · Arsip Digital`;
   document.body.classList.add("siap");
+  tampilkanPesanKilat();
 }
 
 // ---------------------------------------------------------------------
@@ -145,7 +146,8 @@ function buatTopbar(sesi, judul) {
     ),
   );
 
-  topbar.replaceChildren(
+  isi(
+    topbar,
     tombolMenu,
     el("div", { class: "topbar-judul", text: judul }),
     MODE_DEMO ? barDemo(sesi) : null,

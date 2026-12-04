@@ -49,6 +49,15 @@ export function kosongkan(node) {
   return node;
 }
 
+/**
+ * Ganti isi node. Seperti replaceChildren, tetapi array diratakan dan
+ * null/false dilewati (replaceChildren bawaan mengubahnya jadi teks).
+ */
+export function isi(node, ...anak) {
+  node.replaceChildren(...anak.flat(Infinity).filter((a) => a !== null && a !== undefined && a !== false));
+  return node;
+}
+
 // ---------------------------------------------------------------------
 // Ikon SVG (garis, 24x24). Data path statis buatan sendiri.
 // ---------------------------------------------------------------------
@@ -90,6 +99,10 @@ const IKON = {
   peringatan: ["M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z", "M12 9v4", "M12 17h.01"],
   cari: ["M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z", "M21 21l-4.35-4.35"],
   unduh: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  unggah: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"],
+  edit: ["M12 20h9", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"],
+  kembali: ["M19 12H5", "M11 18l-6-6 6-6"],
+  reset: ["M3 12a9 9 0 1 0 3-6.7", "M3 4v5h5"],
 };
 
 /** Ikon SVG sebagai elemen DOM. */
@@ -137,6 +150,21 @@ export function formatTanggal(iso) {
   return Number.isNaN(d.getTime()) ? "—" : fmtTanggal.format(d);
 }
 
+const fmtWaktu = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Tanggal + jam, mis. "13 Nov 2026, 10.05" */
+export function formatWaktu(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : fmtWaktu.format(d);
+}
+
 export function formatTanggalPanjang(d = new Date()) {
   return fmtTanggalPanjang.format(d);
 }
@@ -180,6 +208,84 @@ export function toast(pesan, jenis = "") {
   const t = el("div", { class: `toast ${jenis}`, text: pesan });
   wadah.append(t);
   setTimeout(() => t.remove(), 3500);
+}
+
+// Pesan yang ditampilkan di halaman berikutnya (setelah pindah halaman)
+const KUNCI_KILAT = "arsip-pesan-kilat";
+
+export function simpanPesanKilat(pesan, jenis = "sukses") {
+  sessionStorage.setItem(KUNCI_KILAT, JSON.stringify({ pesan: String(pesan), jenis }));
+}
+
+export function tampilkanPesanKilat() {
+  const mentah = sessionStorage.getItem(KUNCI_KILAT);
+  if (!mentah) return;
+  sessionStorage.removeItem(KUNCI_KILAT);
+  try {
+    const { pesan, jenis } = JSON.parse(mentah);
+    if (typeof pesan === "string") toast(pesan, ["sukses", "bahaya"].includes(jenis) ? jenis : "");
+  } catch {
+    /* abaikan */
+  }
+}
+
+// ---------------------------------------------------------------------
+// Dialog konfirmasi (pengganti confirm() bawaan)
+// ---------------------------------------------------------------------
+/**
+ * @param {{judul: string, pesan: string|Node, tombol?: string, bahaya?: boolean}} opsi
+ * @returns {Promise<boolean>}
+ */
+export function konfirmasi({ judul, pesan, tombol = "Ya, lanjutkan", bahaya = false }) {
+  return new Promise((selesai) => {
+    const dialog = el(
+      "dialog",
+      { class: "dialog", "aria-labelledby": "dialog-judul" },
+      el(
+        "form",
+        { method: "dialog" },
+        el("h2", { id: "dialog-judul", text: judul }),
+        el("div", { class: "dialog-isi" }, pesan),
+        el(
+          "div",
+          { class: "dialog-aksi" },
+          el("button", { class: "tombol tombol-sekunder", value: "batal", text: "Batal" }),
+          el("button", {
+            class: `tombol ${bahaya ? "tombol-bahaya" : "tombol-primer"}`,
+            value: "ya",
+            text: tombol,
+          }),
+        ),
+      ),
+    );
+    dialog.addEventListener("close", () => {
+      selesai(dialog.returnValue === "ya");
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('button[value="batal"]').focus();
+  });
+}
+
+/**
+ * Isi <select> kategori: kategori utama sebagai <optgroup>, bisa dipilih
+ * sebagai "(semua …)" atau sub-kategorinya.
+ */
+export function isiPilihanKategori(select, pohon, { teksKosong = null, nilai = "" } = {}) {
+  isi(
+    select,
+    teksKosong !== null ? el("option", { value: "", text: teksKosong }) : null,
+    pohon.map((k) =>
+      el(
+        "optgroup",
+        { label: k.nama },
+        el("option", { value: k.id, text: `${k.nama} (umum)` }),
+        k.sub.map((s) => el("option", { value: s.id, text: s.nama })),
+      ),
+    ),
+  );
+  select.value = nilai;
 }
 
 /** Validasi password baru — sama dengan aturan di Edge Function kelola-user. */

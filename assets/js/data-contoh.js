@@ -106,6 +106,14 @@ export const ARSIP = BARIS.map(([id, nomor, judul, kategori_id, tanggal, asal, r
   dihapus_oleh: dihapus ? "p-op1" : null,
 }));
 
+// Arsip yang pernah diubah (sesuai LOG di bawah)
+for (const [id, oleh, waktu] of [
+  ["a05", "p-op1", "2026-11-13T10:05:00+08:00"],
+  ["a07", "p-op2", "2026-11-02T13:20:00+08:00"],
+]) {
+  Object.assign(ARSIP.find((a) => a.id === id), { diubah_oleh: oleh, diubah_pada: waktu });
+}
+
 // ---------------------------------------------------------------------
 // Simulasi RLS (Tahap 6 saja). Pada Tahap 7 penyaringan ini dilakukan
 // oleh database (02-rls.sql), BUKAN oleh JavaScript.
@@ -116,6 +124,56 @@ export function arsipTerlihat(peran) {
       (!a.rahasia || peran === "operator" || peran === "kepsek") &&
       (a.dihapus_pada === null || peran === "operator"),
   );
+}
+
+// ---------------------------------------------------------------------
+// Log aktivitas contoh (Tahap 8: diisi trigger database)
+// ---------------------------------------------------------------------
+let nomorLog = 0;
+const log = (user_id, aksi, tabel, data_id, detail, waktu) => ({
+  id: ++nomorLog,
+  unit_id: UNIT.id,
+  user_id,
+  aksi,
+  tabel,
+  data_id,
+  detail,
+  waktu,
+});
+
+export const LOG = [
+  ...ARSIP.map((a) => log(a.dibuat_oleh, "tambah", "arsip", a.id, { judul: a.judul }, a.dibuat_pada)),
+  log("p-op1", "ubah", "arsip", "a05", { judul: "Laporan Penggunaan Dana BOS Triwulan III", kolom: ["keterangan"] }, "2026-11-13T10:05:00+08:00"),
+  log("p-ks", "unduh", "arsip", "a05", { judul: "Laporan Penggunaan Dana BOS Triwulan III" }, "2026-11-14T09:40:00+08:00"),
+  log("p-st1", "unduh", "arsip", "a01", { judul: "Undangan Rapat Koordinasi MKKS" }, "2026-11-29T07:55:00+08:00"),
+  log("p-op2", "ubah", "arsip", "a07", { judul: "MoU PKL dengan Mitra Industri Otomotif", kolom: ["lokasi_id"] }, "2026-11-02T13:20:00+08:00"),
+  log("p-op1", "hapus", "arsip", "a18", { judul: "Draf Proposal Lomba (salah unggah)" }, "2026-10-03T09:12:00+08:00"),
+  log("p-op1", "login", "auth", null, {}, "2026-12-04T07:10:00+08:00"),
+  log("p-ks", "login", "auth", null, {}, "2026-12-03T07:32:00+08:00"),
+  log("p-st1", "login", "auth", null, {}, "2026-12-03T07:45:00+08:00"),
+].sort((a, b) => b.waktu.localeCompare(a.waktu));
+
+export function cariUser(id) {
+  return USERS.find((u) => u.id === id) ?? null;
+}
+
+export function cariLokasi(id) {
+  return LOKASI.find((l) => l.id === id) ?? null;
+}
+
+export function labelLokasi(l) {
+  if (!l) return "—";
+  return [l.lemari, l.rak, l.box].filter(Boolean).join(" · ");
+}
+
+/** Kategori utama beserta sub-kategorinya, urut. */
+export function pohonKategori() {
+  return KATEGORI.filter((k) => k.induk_id === null && k.aktif)
+    .sort((a, b) => a.urutan - b.urutan)
+    .map((k) => ({
+      ...k,
+      sub: KATEGORI.filter((s) => s.induk_id === k.id && s.aktif).sort((a, b) => a.urutan - b.urutan),
+    }));
 }
 
 export function cariKategori(id) {
