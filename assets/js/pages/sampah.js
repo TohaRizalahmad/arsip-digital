@@ -1,37 +1,68 @@
 // =====================================================================
 // Halaman Tempat Sampah (khusus Operator)
 //
-// TAHAP 7:
-//   * Pulihkan  : update arsip set dihapus_pada = null (RLS: Operator).
-//   * Hapus permanen: hapus file di storage DULU, lalu baris arsip.
-//     Bila file gagal dihapus, baris tidak dihapus (supaya tidak ada
-//     file yatim). Sisa yang tetap lolos dibersihkan fitur "File sisa
-//     upload" (Tahap 8, Edge Function).
+// * Pulihkan: dihapus_pada = null (RLS + trigger: khusus Operator).
+// * Hapus permanen: hapus file di storage DULU, lalu baris arsip.
+//   Bila file gagal dihapus, baris tidak dihapus, jadi tidak ada file
+//   arsip (bisa jadi Rahasia) yang tertinggal tanpa jejak. Bila baris
+//   gagal dihapus setelah file terhapus, ulangi saja: arsip tetap di
+//   Tempat Sampah dan langkah hapus file dilewati.
 // =====================================================================
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { BUCKET, ambilKategori, petaKategori, pesanGalat } from "../data.js";
 import { el, isi, ikon, formatAngka, formatWaktu, formatUkuran, konfirmasi, toast } from "../utils.js";
-import { arsipTerlihat, cariKategori, kategoriUtama, cariUser } from "../data-contoh.js";
 
-const sesi = wajibLogin("sampah");
+const BATAS = 200;
+
+const sesi = await wajibLogin("sampah");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "sampah", judul: "Tempat Sampah" });
   mulai(sesi);
 }
 
-function mulai(sesi) {
-  // MODE DEMO: perubahan hanya selama halaman terbuka
-  let daftar = arsipTerlihat(sesi.peran)
-    .filter((a) => a.dihapus_pada !== null)
-    .map((a) => ({ ...a }));
+async function mulai() {
   const tbody = document.getElementById("tabel-sampah");
+  const info = document.getElementById("info-sampah");
   document.getElementById("tombol-file-sisa").prepend(ikon("cari", 18));
 
-  function gambar() {
-    daftar.sort((a, b) => b.dihapus_pada.localeCompare(a.dihapus_pada));
+  let daftar = [];
+  let kat = petaKategori([]);
+  let nama = new Map();
+  let lebih = false;
 
+  async function muat() {
+    isi(tbody, el("tr", {}, el("td", { class: "kosong", colspan: 6, text: "Memuat…" })));
+    try {
+      const [hasil, kategori] = await Promise.all([
+        supabase
+          .from("arsip")
+          .select("id, nomor_arsip, judul, kategori_id, rahasia, file_path, file_nama, file_ukuran, dihapus_pada, dihapus_oleh", { count: "exact" })
+          .not("dihapus_pada", "is", null)
+          .order("dihapus_pada", { ascending: false })
+          .limit(BATAS),
+        ambilKategori(),
+      ]);
+      if (hasil.error) throw hasil.error;
+      daftar = hasil.data;
+      lebih = (hasil.count ?? 0) > daftar.length;
+      kat = petaKategori(kategori);
+      const ids = [...new Set(daftar.map((a) => a.dihapus_oleh).filter(Boolean))];
+      if (ids.length) {
+        const { data } = await supabase.from("profiles").select("id, nama_lengkap").in("id", ids);
+        nama = new Map((data ?? []).map((p) => [p.id, p.nama_lengkap]));
+      }
+      gambar();
+    } catch (err) {
+      isi(tbody, el("tr", {}, el("td", { class: "kosong", colspan: 6, text: pesanGalat(err, "Gagal memuat Tempat Sampah.") })));
+      info.textContent = "";
+    }
+  }
+
+  function gambar() {
     if (daftar.length === 0) {
       isi(tbody, el("tr", {}, el("td", { class: "kosong", colspan: 6, text: "Tempat Sampah kosong." })));
     } else {
@@ -39,14 +70,13 @@ function mulai(sesi) {
     }
 
     const total = daftar.reduce((n, a) => n + (a.file_ukuran ?? 0), 0);
-    document.getElementById("info-sampah").textContent =
-      `${formatAngka(daftar.length)} arsip · ${formatUkuran(total)} masih memakai kuota storage`;
+    info.textContent =
+      `${formatAngka(daftar.length)} arsip${lebih ? ` (${BATAS} terbaru)` : ""} · ${formatUkuran(total)} masih memakai kuota storage`;
   }
 
   function baris(a) {
-    const kat = cariKategori(a.kategori_id);
-    const utama = kategoriUtama(a.kategori_id);
-    const penghapus = cariUser(a.dihapus_oleh);
+    const k = kat.cari(a.kategori_id);
+    const utama = kat.utama(a.kategori_id);
 
     return el(
       "tr",
@@ -57,7 +87,7 @@ function mulai(sesi) {
         el("a", { class: "sel-judul", href: `arsip-detail.html?id=${encodeURIComponent(a.id)}`, text: a.judul }),
         el("span", { class: "sel-sub", text: a.file_nama ?? "Tidak ada file" }),
       ),
-      el("td", { "data-label": "Kategori", text: kat ? (utama && utama.id !== kat.id ? `${utama.nama} › ${kat.nama}` : kat.nama) : "—" }),
+      el("td", { "data-label": "Kategori", text: k ? (utama && utama.id !== k.id ? `${utama.nama} › ${k.nama}` : k.nama) : "—" }),
       el(
         "td",
         { class: "sel-nowrap", "data-label": "Sifat" },
@@ -67,7 +97,7 @@ function mulai(sesi) {
         "td",
         { "data-label": "Dihapus" },
         el("span", { class: "sel-tanggal", text: formatWaktu(a.dihapus_pada) }),
-        el("span", { class: "sel-sub", text: `oleh ${penghapus?.nama_lengkap ?? "—"}` }),
+        el("span", { class: "sel-sub", text: `oleh ${nama.get(a.dihapus_oleh) ?? "—"}` }),
       ),
       el("td", { class: "kanan sel-nowrap", "data-label": "Ukuran", text: formatUkuran(a.file_ukuran) }),
       el(
@@ -95,10 +125,19 @@ function mulai(sesi) {
       tombol: "Pulihkan",
     });
     if (!ya) return;
-    await jeda();
+    const { data, error } = await supabase
+      .from("arsip")
+      .update({ dihapus_pada: null })
+      .eq("id", a.id)
+      .not("dihapus_pada", "is", null)
+      .select("id");
+    if (error || !data?.length) {
+      toast(error ? pesanGalat(error, "Gagal memulihkan arsip.") : "Arsip tidak ditemukan atau sudah dipulihkan.", "bahaya");
+      return muat();
+    }
     daftar = daftar.filter((x) => x.id !== a.id);
     gambar();
-    toast("Arsip dipulihkan (demo).", "sukses");
+    toast("Arsip dipulihkan.", "sukses");
   }
 
   async function hapusPermanen(a) {
@@ -127,13 +166,47 @@ function mulai(sesi) {
       ),
     });
     if (!ya) return;
-    await jeda();
+
+    // 1. File dulu
+    if (a.file_path) {
+      const salah = await hapusFilePermanen(a.file_path);
+      if (salah) {
+        toast(salah, "bahaya");
+        return;
+      }
+    }
+    // 2. Baris arsip (RLS: Operator & arsip sudah di Tempat Sampah)
+    const { error, count } = await supabase
+      .from("arsip")
+      .delete({ count: "exact" })
+      .eq("id", a.id)
+      .not("dihapus_pada", "is", null);
+    if (error || count === 0) {
+      toast(error ? pesanGalat(error, "Data arsip gagal dihapus. Coba lagi.") : "Arsip tidak ditemukan.", "bahaya");
+      return muat();
+    }
     daftar = daftar.filter((x) => x.id !== a.id);
     gambar();
-    toast(`“${a.judul}” dihapus permanen (demo).`, "sukses");
+    toast(`“${a.judul}” dihapus permanen.`, "sukses");
   }
 
-  gambar();
+  muat();
 }
 
-const jeda = () => new Promise((r) => setTimeout(r, 400));
+/**
+ * Hapus file arsip dari storage. remove() tidak memberi galat bila
+ * ditolak policy (hasilnya hanya kosong), jadi bila kosong periksa
+ * apakah file masih ada. Mengembalikan pesan galat atau null.
+ */
+async function hapusFilePermanen(path) {
+  const { data, error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) return pesanGalat(error, "File gagal dihapus. Arsip tidak dihapus.");
+  if (data?.length) return null;
+
+  const folder = path.slice(0, path.lastIndexOf("/"));
+  const namaFile = path.slice(path.lastIndexOf("/") + 1);
+  const { data: ada, error: eCek } = await supabase.storage.from(BUCKET).list(folder, { search: namaFile, limit: 1 });
+  if (eCek) return pesanGalat(eCek, "File gagal dihapus. Arsip tidak dihapus.");
+  // Tidak ada lagi (mis. percobaan sebelumnya sudah menghapusnya) -> lanjut
+  return ada?.some((o) => o.name === namaFile) ? "File gagal dihapus. Arsip tidak dihapus." : null;
+}

@@ -49,7 +49,8 @@ Untuk database baru (misalnya arsip-prod), jalankan berurutan:
 4. `03-storage.sql`
 5. `04-trigger.sql` (bagian B butuh helper dari 02 dan 03)
 6. `05-data-awal.sql`
-7. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+7. `06-kategori-awal.sql` (9 kategori + sub-kategori, 3 lokasi fisik contoh; aman dijalankan ulang)
+8. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
 
 File yang sudah pernah dijalankan tidak perlu dijalankan ulang. Perubahan tabel berikutnya dibuat sebagai file migrasi baru (`01c-...sql`, dst.), bukan dengan mengedit file lama.
 

@@ -1,27 +1,20 @@
 // =====================================================================
 // Halaman Detail Arsip
 //
-// TAHAP 7–8:
-//   * Data diambil dengan query ber-RLS; bila kosong, tampilkan pesan
-//     yang SAMA untuk "tidak ada" dan "tidak boleh".
-//   * Pratinjau & unduh lewat Edge Function `unduh-arsip` (signed URL
-//     berumur pendek + tercatat di Log). PDF ditampilkan di <iframe
-//     sandbox>, gambar di <img>, DOCX hanya bisa diunduh.
-//   * Riwayat dari tabel log_aktivitas (hanya terlihat oleh Operator &
-//     Kepala Sekolah sesuai RLS).
+// * Data diambil dengan query ber-RLS; bila kosong, pesannya SAMA untuk
+//   "tidak ada" dan "tidak boleh" (tidak membocorkan arsip Rahasia).
+// * Pratinjau & unduh lewat Edge Function `unduh` (Tahap 7c): signed
+//   URL berumur pendek + tercatat di Log. Browser tidak membuat link.
+// * Riwayat dari log_aktivitas (RLS: hanya Operator & Kepala Sekolah).
 // =====================================================================
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { NAMA_TIPE, ambilKategori, ambilLokasi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
 import { el, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, NAMA_PERAN } from "../utils.js";
-import { LOG, arsipTerlihat, cariKategori, cariLokasi, cariUser, kategoriUtama, labelLokasi } from "../data-contoh.js";
 
-const NAMA_TIPE = {
-  "application/pdf": "PDF",
-  "image/jpeg": "Gambar JPG",
-  "image/png": "Gambar PNG",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Dokumen Word (DOCX)",
-};
+const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NAMA_AKSI = {
   tambah: "menambahkan arsip",
@@ -31,40 +24,65 @@ const NAMA_AKSI = {
   unduh: "mengunduh file",
 };
 
-const sesi = wajibLogin("arsip-detail");
+const sesi = await wajibLogin("arsip-detail");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "arsip", judul: "Detail Arsip" });
   mulai(sesi);
 }
 
-function mulai(sesi) {
+async function mulai(sesi) {
   const konten = document.getElementById("konten");
-  const id = new URLSearchParams(location.search).get("id");
+  const id = new URLSearchParams(location.search).get("id") ?? "";
 
-  // Operator juga bisa membuka detail arsip di Tempat Sampah
-  const a = arsipTerlihat(sesi.peran).find((x) => x.id === id) ?? null;
-
-  if (!a) {
+  const tidakDitemukan = (judul = "Arsip tidak ditemukan", teks = "Arsip ini tidak ada, sudah dihapus, atau Anda tidak punya akses untuk membukanya.") =>
     konten.replaceChildren(
       el(
         "div",
         { class: "kartu kosong-besar" },
         el("span", { class: "ikon-besar" }, ikon("kunci", 28)),
-        el("h2", { text: "Arsip tidak ditemukan" }),
-        el("p", { text: "Arsip ini tidak ada, sudah dihapus, atau Anda tidak punya akses untuk membukanya." }),
+        el("h2", { text: judul }),
+        el("p", { text: teks }),
         el("a", { class: "tombol tombol-sekunder", href: "arsip.html" }, ikon("kembali", 18), "Kembali ke Data Arsip"),
       ),
     );
-    return;
+
+  if (!POLA_UUID.test(id)) return tidakDitemukan();
+
+  // Operator juga bisa membuka arsip di Tempat Sampah (diatur RLS)
+  let a;
+  let kategori;
+  let lokasi;
+  try {
+    const [hasil, k, l] = await Promise.all([
+      supabase
+        .from("arsip")
+        .select("id, nomor_arsip, judul, kategori_id, tanggal_dokumen, tahun, asal_tujuan, keterangan, rahasia, lokasi_id, file_path, file_nama, file_ukuran, file_tipe, dibuat_oleh, dibuat_pada, diubah_oleh, diubah_pada, dihapus_pada, dihapus_oleh")
+        .eq("id", id)
+        .maybeSingle(),
+      ambilKategori(),
+      ambilLokasi(),
+    ]);
+    if (hasil.error) throw hasil.error;
+    a = hasil.data;
+    kategori = k;
+    lokasi = l;
+  } catch (err) {
+    return tidakDitemukan("Gagal memuat arsip", pesanGalat(err, "Coba muat ulang halaman."));
   }
+  if (!a) return tidakDitemukan();
+
+  const bolehRiwayat = sesi.peran === "operator" || sesi.peran === "kepsek";
+  const [nama, riwayat] = await Promise.all([
+    ambilNama([a.dibuat_oleh, a.diubah_oleh, a.dihapus_oleh]),
+    bolehRiwayat ? ambilRiwayat(a.id) : Promise.resolve(null),
+  ]);
 
   document.title = `${a.judul} · Arsip Digital`;
-  const kategori = cariKategori(a.kategori_id);
-  const utama = kategoriUtama(a.kategori_id);
-  const pembuat = cariUser(a.dibuat_oleh);
-  const pengubah = a.diubah_oleh ? cariUser(a.diubah_oleh) : null;
-  const lokasi = cariLokasi(a.lokasi_id);
+  const kat = petaKategori(kategori);
+  const k = kat.cari(a.kategori_id);
+  const utama = kat.utama(a.kategori_id);
+  const lok = lokasi.find((x) => x.id === a.lokasi_id) ?? null;
   const diSampah = a.dihapus_pada !== null;
 
   // --- Kepala halaman ---
@@ -89,7 +107,7 @@ function mulai(sesi) {
     el(
       "div",
       { class: "aksi-kepala" },
-      el("button", { class: "tombol tombol-primer", type: "button", on: { click: () => unduh(a) } }, ikon("unduh", 18), "Unduh"),
+      el("button", { class: "tombol tombol-primer", type: "button", disabled: true, title: "Tersedia di Tahap 7c" }, ikon("unduh", 18), "Unduh"),
       bisaUbahArsip(a, sesi) && !diSampah
         ? el("a", { class: "tombol tombol-sekunder", href: `arsip-form.html?id=${encodeURIComponent(a.id)}` }, ikon("edit", 18), "Edit")
         : null,
@@ -110,7 +128,7 @@ function mulai(sesi) {
       el("span", { class: "ikon-besar" }, ikon("file", 32)),
       el("strong", { text: a.file_nama ?? "Tidak ada file" }),
       el("span", { text: `${NAMA_TIPE[a.file_tipe] ?? "File"} · ${formatUkuran(a.file_ukuran)}` }),
-      el("span", { text: "Mode demo: pratinjau file akan tampil setelah tersambung ke Supabase (Tahap 7)." }),
+      el("span", { class: "catatan-kecil", text: "Pratinjau dan unduh aktif setelah Edge Function unduh dipasang (Tahap 7c)." }),
     ),
   );
 
@@ -118,16 +136,16 @@ function mulai(sesi) {
   const info = [
     ["Nomor arsip", a.nomor_arsip ?? "—"],
     ["Kategori", utama?.nama ?? "—"],
-    ["Sub-kategori", kategori?.induk_id ? kategori.nama : "—"],
+    ["Sub-kategori", k?.induk_id ? k.nama : "—"],
     ["Tanggal dokumen", formatTanggal(a.tanggal_dokumen)],
     ["Tahun", String(a.tahun)],
     ["Asal / tujuan", a.asal_tujuan ?? "—"],
-    ["Lokasi fisik", lokasi ? `${labelLokasi(lokasi)}${lokasi.keterangan ? ` (${lokasi.keterangan})` : ""}` : "—"],
+    ["Lokasi fisik", lok ? `${labelLokasi(lok)}${lok.keterangan ? ` (${lok.keterangan})` : ""}` : "—"],
     ["Keterangan", a.keterangan ?? "—"],
-    ["Dibuat oleh", `${pembuat?.nama_lengkap ?? "—"} · ${formatTanggal(a.dibuat_pada)}`],
-    ["Terakhir diubah", pengubah ? `${pengubah.nama_lengkap} · ${formatTanggal(a.diubah_pada)}` : "—"],
+    ["Dibuat oleh", `${nama.get(a.dibuat_oleh)?.nama_lengkap ?? "—"} · ${formatTanggal(a.dibuat_pada)}`],
+    ["Terakhir diubah", a.diubah_pada ? `${nama.get(a.diubah_oleh)?.nama_lengkap ?? "—"} · ${formatTanggal(a.diubah_pada)}` : "—"],
   ];
-  if (diSampah) info.push(["Dihapus", `${cariUser(a.dihapus_oleh)?.nama_lengkap ?? "—"} · ${formatTanggal(a.dihapus_pada)}`]);
+  if (diSampah) info.push(["Dihapus", `${nama.get(a.dihapus_oleh)?.nama_lengkap ?? "—"} · ${formatTanggal(a.dihapus_pada)}`]);
 
   const kartuInfo = el(
     "section",
@@ -142,8 +160,7 @@ function mulai(sesi) {
 
   // --- Riwayat (Log hanya untuk Operator & Kepsek, sesuai RLS log_aktivitas) ---
   let kartuRiwayat = null;
-  if (sesi.peran === "operator" || sesi.peran === "kepsek") {
-    const riwayat = LOG.filter((l) => l.tabel === "arsip" && l.data_id === a.id);
+  if (riwayat) {
     kartuRiwayat = el(
       "section",
       { class: "kartu", "aria-labelledby": "judul-riwayat" },
@@ -153,18 +170,18 @@ function mulai(sesi) {
             "ol",
             { class: "linimasa" },
             riwayat.map((l) => {
-              const u = cariUser(l.user_id);
+              const u = l.pengguna;
               return el(
                 "li",
                 {},
                 el("strong", { text: u?.nama_lengkap ?? "Sistem" }),
                 ` ${NAMA_AKSI[l.aksi] ?? l.aksi}`,
-                u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] }) : null,
+                u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] ?? "" }) : null,
                 el("time", { datetime: l.waktu, text: formatWaktu(l.waktu) }),
               );
             }),
           )
-        : el("p", { class: "kosong", text: "Belum ada riwayat." }),
+        : el("p", { class: "kosong", text: "Belum ada riwayat. Pencatatan otomatis aktif di Tahap 8." }),
     );
   }
 
@@ -172,11 +189,6 @@ function mulai(sesi) {
     kepala,
     el("div", { class: "tata-detail" }, el("div", {}, pratinjau), el("div", {}, kartuInfo, kartuRiwayat)),
   );
-
-  async function unduh(arsip) {
-    // MODE DEMO. Tahap 7: panggil Edge Function unduh-arsip.
-    toast(`Demo: “${arsip.file_nama}” akan diunduh lewat link sementara (Tahap 7).`);
-  }
 
   async function hapus(arsip) {
     const ya = await konfirmasi({
@@ -192,7 +204,37 @@ function mulai(sesi) {
       bahaya: true,
     });
     if (!ya) return;
-    simpanPesanKilat("Arsip dipindahkan ke Tempat Sampah (demo).");
+    const salah = await pindahkanKeSampah(arsip.id);
+    if (salah) {
+      toast(salah, "bahaya");
+      return;
+    }
+    simpanPesanKilat("Arsip dipindahkan ke Tempat Sampah.");
     location.assign("arsip.html");
   }
+}
+
+/** Nama & peran pengguna (profil satu unit terbaca lewat RLS). */
+async function ambilNama(ids) {
+  const unik = [...new Set(ids.filter(Boolean))];
+  if (!unik.length) return new Map();
+  const { data, error } = await supabase.from("profiles").select("id, nama_lengkap, peran").in("id", unik);
+  if (error) console.error(error);
+  return new Map((data ?? []).map((p) => [p.id, p]));
+}
+
+async function ambilRiwayat(id) {
+  const { data, error } = await supabase
+    .from("log_aktivitas")
+    .select("id, user_id, aksi, waktu")
+    .eq("tabel", "arsip")
+    .eq("data_id", id)
+    .order("waktu", { ascending: false })
+    .limit(30);
+  if (error) {
+    console.error(error);
+    return [];
+  }
+  const nama = await ambilNama(data.map((l) => l.user_id));
+  return data.map((l) => ({ ...l, pengguna: nama.get(l.user_id) ?? null }));
 }

@@ -5,20 +5,22 @@
 // batas ukuran & tipe di bucket (03-storage.sql), policy storage, dan
 // trigger jaga_kolom_arsip (04-trigger.sql).
 //
-// TAHAP 7 (urutan simpan):
+// Urutan simpan:
 //   1. path = `${unit_id}/${tahun}/${crypto.randomUUID()}.${ext}`
-//   2. upload ke bucket `arsip` dengan contentType dari ekstensi,
-//      upsert: false
-//   3. insert/update baris arsip dengan file_path tsb.
-//   4. bila langkah 3 gagal, hapus file yang baru diunggah.
+//      (pola yang sama dipaksa policy storage arsip_file_insert)
+//   2. upload ke bucket `arsip`, contentType dari ekstensi, upsert: false
+//   3. insert/update baris arsip dengan file_path tsb. Trigger memeriksa
+//      bahwa file itu memang unggahan user ini.
+//   4. bila langkah 3 gagal, hapus file yang baru diunggah;
+//      bila edit dengan file baru berhasil, hapus file lama.
+//   File yang gagal dihapus jadi "file sisa upload" (dibersihkan Tahap 8).
 // =====================================================================
 
 import { wajibLogin, bisaUbahArsip } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { BUCKET, MAKS_BYTE, ambilKategori, ambilLokasi, labelLokasi, pesanGalat, pohonKategori } from "../data.js";
 import { el, isi, ikon, formatUkuran, isiPilihanKategori, konfirmasi, simpanPesanKilat } from "../utils.js";
-import { LOKASI, arsipTerlihat, labelLokasi, pohonKategori } from "../data-contoh.js";
-
-const MAKS_BYTE = 5 * 1024 * 1024;
 
 // Ekstensi yang diizinkan -> tipe MIME & tanda tangan awal file
 const TIPE_FILE = {
@@ -32,7 +34,7 @@ const TIPE_FILE = {
   },
 };
 
-const sesi = wajibLogin("arsip-form");
+const sesi = await wajibLogin("arsip-form");
 
 if (sesi) {
   const id = new URLSearchParams(location.search).get("id");
@@ -41,17 +43,42 @@ if (sesi) {
   mulai(sesi, id);
 }
 
-function mulai(sesi, id) {
+async function mulai(sesi, id) {
   const form = document.getElementById("form-arsip");
   const f = (nama) => document.getElementById(nama);
 
   f("tombol-kembali").prepend(ikon("kembali", 18));
   f("ikon-unggah").append(ikon("unggah", 22));
 
-  // --- Mode edit: arsip harus terlihat & boleh diubah ---
+  // --- Data pendukung ---
+  let kategori;
+  let lokasi;
   let lama = null;
+  try {
+    const muat = [ambilKategori(), ambilLokasi()];
+    if (id) {
+      muat.push(
+        supabase
+          .from("arsip")
+          .select("id, nomor_arsip, judul, kategori_id, tanggal_dokumen, tahun, asal_tujuan, keterangan, rahasia, lokasi_id, file_path, file_nama, file_ukuran, file_tipe, dibuat_oleh, dihapus_pada")
+          .eq("id", id)
+          .is("dihapus_pada", null)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            // id bukan uuid -> anggap tidak ditemukan
+            if (error && error.code !== "22P02") throw error;
+            return data ?? null;
+          }),
+      );
+    }
+    [kategori, lokasi, lama] = await Promise.all(muat);
+  } catch (err) {
+    tolak(pesanGalat(err, "Gagal memuat data. Coba muat ulang halaman."));
+    return;
+  }
+
+  // --- Mode edit: arsip harus terlihat (RLS) & boleh diubah ---
   if (id) {
-    lama = arsipTerlihat(sesi.peran).find((a) => a.id === id && a.dihapus_pada === null) ?? null;
     f("judul-halaman").textContent = "Edit Arsip";
     f("sub-halaman").textContent = "Ubah data arsip atau ganti file dokumennya.";
     const kembali = lama ? `arsip-detail.html?id=${encodeURIComponent(lama.id)}` : "arsip.html";
@@ -65,12 +92,14 @@ function mulai(sesi, id) {
     }
   }
 
-  // --- Pilihan ---
-  isiPilihanKategori(f("kategori"), pohonKategori(), { teksKosong: "Pilih kategori…" });
+  // --- Pilihan (kategori nonaktif tidak bisa dipilih, kecuali yang sedang dipakai) ---
+  isiPilihanKategori(f("kategori"), pohonKategori(kategori, { pertahankan: lama?.kategori_id ?? null }), {
+    teksKosong: "Pilih kategori…",
+  });
   isi(
     f("lokasi"),
     el("option", { value: "", text: "Belum ditentukan" }),
-    LOKASI.map((l) => el("option", { value: l.id, text: `${labelLokasi(l)}${l.keterangan ? ` (${l.keterangan})` : ""}` })),
+    lokasi.map((l) => el("option", { value: l.id, text: `${labelLokasi(l)}${l.keterangan ? ` (${l.keterangan})` : ""}` })),
   );
 
   // --- Isi nilai ---
@@ -208,14 +237,98 @@ function mulai(sesi, id) {
     }
 
     const tombol = f("tombol-simpan");
+    const teksTombol = tombol.textContent;
     tombol.disabled = true;
-    tombol.textContent = "Menyimpan…";
-    await new Promise((r) => setTimeout(r, 600)); // MODE DEMO: meniru unggah & simpan
 
-    simpanPesanKilat(lama ? "Perubahan arsip disimpan (demo)." : "Arsip baru disimpan (demo).");
-    const masihTerlihat = !(sesi.peran === "staf" && f("rahasia").checked);
-    location.assign(lama && masihTerlihat ? `arsip-detail.html?id=${encodeURIComponent(lama.id)}` : "arsip.html");
+    const gagal = (teks) => {
+      pesanForm.replaceChildren(ikon("peringatan", 18), el("span", { text: teks }));
+      pesanForm.hidden = false;
+      pesanForm.scrollIntoView({ block: "center" });
+      tombol.disabled = false;
+      tombol.textContent = teksTombol;
+    };
+
+    const rahasia = f("rahasia").checked;
+    const nilai = {
+      judul: f("judul").value.trim(),
+      nomor_arsip: f("nomor").value.trim() || null,
+      kategori_id: f("kategori").value,
+      tanggal_dokumen: f("tanggal").value || null,
+      tahun,
+      asal_tujuan: f("asal").value.trim() || null,
+      keterangan: f("keterangan").value.trim() || null,
+      rahasia,
+      lokasi_id: f("lokasi").value || null,
+    };
+
+    // 1–2. Unggah file baru ke folder unit sendiri
+    let pathBaru = null;
+    if (fileBaru) {
+      tombol.textContent = "Mengunggah file…";
+      const ext = ekstensi(fileBaru.name);
+      pathBaru = `${sesi.unit_id}/${tahun}/${crypto.randomUUID()}.${ext === "jpeg" ? "jpg" : ext}`;
+      const { error } = await supabase.storage.from(BUCKET).upload(pathBaru, fileBaru, {
+        contentType: TIPE_FILE[ext].mime,
+        upsert: false,
+      });
+      if (error) return gagal(pesanGalat(error, "File gagal diunggah. Coba lagi."));
+      Object.assign(nilai, {
+        file_path: pathBaru,
+        file_nama: namaFileAman(fileBaru.name),
+        file_ukuran: fileBaru.size,
+        file_tipe: TIPE_FILE[ext].mime,
+      });
+    }
+
+    // 3. Simpan baris arsip. Staf yang memberi tanda Rahasia tidak boleh
+    //    membaca baris itu lagi (RLS), jadi jangan minta data kembalian.
+    tombol.textContent = "Menyimpan…";
+    const bisaDibacaLagi = !(sesi.peran === "staf" && rahasia);
+    let idTersimpan = lama?.id ?? null;
+    let error;
+    if (lama && bisaDibacaLagi) {
+      // 0 baris kembali = ditolak RLS (server tidak memberi pesan galat)
+      const r = await supabase.from("arsip").update(nilai).eq("id", lama.id).is("dihapus_pada", null).select("id");
+      error = r.error ?? (r.data?.length ? null : { code: "42501" });
+    } else if (lama) {
+      // Staf menandai Rahasia: baris tidak boleh dibaca lagi, jadi tanpa data kembalian
+      ({ error } = await supabase.from("arsip").update(nilai).eq("id", lama.id).is("dihapus_pada", null));
+    } else if (bisaDibacaLagi) {
+      const r = await supabase.from("arsip").insert({ unit_id: sesi.unit_id, ...nilai }).select("id").single();
+      error = r.error;
+      idTersimpan = r.data?.id ?? null;
+    } else {
+      ({ error } = await supabase.from("arsip").insert({ unit_id: sesi.unit_id, ...nilai }));
+    }
+
+    if (error) {
+      // 4. Batalkan unggahan supaya tidak jadi file sisa
+      if (pathBaru) await hapusFile(pathBaru);
+      return gagal(pesanGalat(error, "Arsip gagal disimpan. Coba lagi."));
+    }
+
+    // Edit dengan file baru: file lama tidak dipakai lagi
+    if (lama?.file_path && pathBaru) await hapusFile(lama.file_path);
+
+    simpanPesanKilat(lama ? "Perubahan arsip disimpan." : "Arsip baru disimpan.");
+    location.assign(bisaDibacaLagi && idTersimpan ? `arsip-detail.html?id=${encodeURIComponent(idTersimpan)}` : "arsip.html");
   });
+}
+
+/** Hapus file (best effort). Bila gagal, file tercatat sebagai sisa upload. */
+async function hapusFile(path) {
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) console.error("File gagal dihapus:", path, error);
+}
+
+function ekstensi(nama) {
+  return nama.split(".").pop()?.toLowerCase() ?? "";
+}
+
+/** Nama file asli untuk ditampilkan: tanpa karakter kontrol, maks 255. */
+function namaFileAman(nama) {
+  const bersih = String(nama).replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return (bersih || "dokumen").slice(-255);
 }
 
 function tolak(pesan) {
@@ -243,7 +356,7 @@ function kartuBerkas(nama, keterangan, hapus) {
 
 /** Mengembalikan pesan salah, atau null bila file layak diunggah. */
 async function periksaFile(file) {
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const ext = ekstensi(file.name);
   const tipe = TIPE_FILE[ext];
   if (!tipe) return "Tipe file tidak diizinkan. Gunakan PDF, JPG, PNG, atau DOCX.";
   if (file.size === 0) return "File kosong.";

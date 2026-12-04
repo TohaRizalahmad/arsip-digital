@@ -1,34 +1,34 @@
 // =====================================================================
-// Halaman Data Arsip — tabel, cari, filter, paginasi
+// Halaman Data Arsip — tabel, cari, filter, paginasi (server-side)
 //
-// TAHAP 7: filter & paginasi dikirim sebagai query Supabase
-// (.ilike/.eq/.range). Arsip yang tidak boleh dilihat sudah disaring
-// RLS, bukan oleh kode di sini.
+// Arsip yang tidak boleh dilihat (unit lain, Rahasia untuk Staf, isi
+// Tempat Sampah untuk non-Operator) sudah disaring RLS. Filter di sini
+// hanya pilihan tampilan.
 // =====================================================================
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip, bisaLihatRahasia } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { ambilKategori, petaKategori, pesanGalat, bersihkanCari, pindahkanKeSampah } from "../data.js";
 import { el, isi, ikon, formatAngka, paginasi, formatTanggal, isiPilihanKategori, konfirmasi, toast } from "../utils.js";
-import { arsipTerlihat, cariKategori, kategoriUtama, pohonKategori } from "../data-contoh.js";
 
 const PER_HALAMAN = 10;
+const KOLOM = "id, nomor_arsip, judul, kategori_id, tanggal_dokumen, asal_tujuan, rahasia, dibuat_oleh, dihapus_pada";
 
-const sesi = wajibLogin("arsip");
+const sesi = await wajibLogin("arsip");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "arsip", judul: "Data Arsip" });
   mulai(sesi);
 }
 
-function mulai(sesi) {
-  // Data arsip aktif (Tempat Sampah punya halaman sendiri)
-  let semua = arsipTerlihat(sesi.peran).filter((a) => a.dihapus_pada === null);
-
+async function mulai(sesi) {
   const fCari = document.getElementById("f-cari");
   const fKategori = document.getElementById("f-kategori");
   const fTahun = document.getElementById("f-tahun");
   const fSifat = document.getElementById("f-sifat");
   const tbody = document.getElementById("tabel-arsip");
+  const ringkasan = document.getElementById("ringkasan");
 
   document.getElementById("tombol-tambah").prepend(ikon("tambah", 18));
   document.getElementById("wadah-cari").prepend(ikon("cari", 18));
@@ -37,9 +37,39 @@ function mulai(sesi) {
   // Staf tidak punya arsip Rahasia untuk difilter
   if (!bisaLihatRahasia(sesi)) document.getElementById("bidang-sifat").hidden = true;
 
-  // --- Isi pilihan filter ---
-  isiPilihanKategori(fKategori, pohonKategori(), { teksKosong: "Semua kategori" });
-  const daftarTahun = [...new Set(semua.map((a) => a.tahun))].sort((a, b) => b - a);
+  barisPesan("Memuat arsip…");
+
+  // --- Data pendukung: kategori & rentang tahun ---
+  let kategori;
+  let tahunMin;
+  let tahunMaks;
+  try {
+    const [daftarKat, min, maks] = await Promise.all([
+      ambilKategori(),
+      supabase.from("arsip").select("tahun").is("dihapus_pada", null).order("tahun", { ascending: true }).limit(1),
+      supabase.from("arsip").select("tahun").is("dihapus_pada", null).order("tahun", { ascending: false }).limit(1),
+    ]);
+    if (min.error) throw min.error;
+    if (maks.error) throw maks.error;
+    kategori = daftarKat;
+    const sekarang = new Date().getFullYear();
+    tahunMin = min.data[0]?.tahun ?? sekarang;
+    tahunMaks = Math.max(maks.data[0]?.tahun ?? sekarang, sekarang);
+  } catch (err) {
+    barisPesan(pesanGalat(err, "Gagal memuat data arsip."));
+    ringkasan.textContent = "";
+    return;
+  }
+  const kat = petaKategori(kategori);
+
+  // Filter kategori: tampilkan juga kategori nonaktif (arsip lama tetap bisa dicari)
+  isiPilihanKategori(
+    fKategori,
+    kategori.filter((k) => k.induk_id === null).map((k) => ({ ...k, sub: kategori.filter((s) => s.induk_id === k.id) })),
+    { teksKosong: "Semua kategori" },
+  );
+  const daftarTahun = [];
+  for (let t = tahunMaks; t >= tahunMin; t--) daftarTahun.push(t);
   isi(
     fTahun,
     el("option", { value: "", text: "Semua tahun" }),
@@ -54,54 +84,80 @@ function mulai(sesi) {
   if (bisaLihatRahasia(sesi)) setJikaAda(fSifat, url.get("sifat"));
   let halaman = Math.max(1, Number.parseInt(url.get("hal") ?? "1", 10) || 1);
 
-  // --- Gambar ulang tabel ---
-  function gambar() {
-    const q = fCari.value.trim().toLowerCase();
-    const kat = fKategori.value;
-    const tahun = fTahun.value;
-    const sifat = fSifat.value;
+  // Total arsip yang bisa diakses (untuk ringkasan)
+  supabase
+    .from("arsip")
+    .select("id", { count: "exact", head: true })
+    .is("dihapus_pada", null)
+    .then(({ count, error }) => {
+      ringkasan.textContent = error ? "" : `${formatAngka(count ?? 0)} arsip yang bisa Anda akses`;
+    });
 
-    const hasil = semua
-      .filter((a) => {
-        if (q && ![a.judul, a.nomor_arsip, a.asal_tujuan].some((v) => v?.toLowerCase().includes(q))) return false;
-        if (kat && a.kategori_id !== kat && cariKategori(a.kategori_id)?.induk_id !== kat) return false;
-        if (tahun && String(a.tahun) !== tahun) return false;
-        if (sifat === "rahasia" && !a.rahasia) return false;
-        if (sifat === "biasa" && a.rahasia) return false;
-        return true;
-      })
-      .sort((a, b) => (b.tanggal_dokumen ?? "").localeCompare(a.tanggal_dokumen ?? ""));
+  // --- Ambil satu halaman dari server ---
+  let nomorPermintaan = 0;
+  async function gambar() {
+    const nomor = ++nomorPermintaan;
+    const cari = bersihkanCari(fCari.value);
+    const dari = (halaman - 1) * PER_HALAMAN;
 
-    const jumlahHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN));
-    halaman = Math.min(halaman, jumlahHalaman);
-    const awal = (halaman - 1) * PER_HALAMAN;
-    const tampil = hasil.slice(awal, awal + PER_HALAMAN);
+    let q = supabase.from("arsip").select(KOLOM, { count: "exact" }).is("dihapus_pada", null);
+    if (cari) {
+      // bersihkanCari() membuang koma, kurung, tanda kutip, % dan *
+      // sehingga kata kunci tidak bisa mengubah susunan filter
+      const pola = `"*${cari}*"`;
+      q = q.or(`judul.ilike.${pola},nomor_arsip.ilike.${pola},asal_tujuan.ilike.${pola}`);
+    }
+    if (fKategori.value) q = q.in("kategori_id", kat.denganSub(fKategori.value));
+    if (fTahun.value) q = q.eq("tahun", Number(fTahun.value));
+    if (bisaLihatRahasia(sesi) && fSifat.value) q = q.eq("rahasia", fSifat.value === "rahasia");
+    q = q
+      .order("tanggal_dokumen", { ascending: false, nullsFirst: false })
+      .order("dibuat_pada", { ascending: false })
+      .range(dari, dari + PER_HALAMAN - 1);
 
-    document.getElementById("ringkasan").textContent =
-      `${formatAngka(semua.length)} arsip yang bisa Anda akses`;
+    const { data, count, error } = await q;
+    if (nomor !== nomorPermintaan) return; // sudah ada permintaan yang lebih baru
 
-    if (tampil.length === 0) {
-      tbody.replaceChildren(
-        el(
-          "tr",
-          {},
-          el("td", { colspan: 6, class: "kosong", text: "Tidak ada arsip yang cocok dengan pencarian atau filter." }),
-        ),
-      );
-    } else {
-      tbody.replaceChildren(...tampil.map((a) => baris(a)));
+    if (error) {
+      // Halaman di luar jangkauan (mis. ?hal=99) -> kembali ke halaman 1
+      if (error.code === "PGRST103" && halaman > 1) {
+        halaman = 1;
+        return gambar();
+      }
+      barisPesan(pesanGalat(error, "Gagal memuat data arsip."));
+      return;
     }
 
-    document.getElementById("info-halaman").textContent = hasil.length
-      ? `Menampilkan ${awal + 1}–${awal + tampil.length} dari ${formatAngka(hasil.length)} arsip`
+    const total = count ?? 0;
+    const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
+    if (data.length === 0 && halaman > 1 && total > 0) {
+      halaman = jumlahHalaman;
+      return gambar();
+    }
+
+    if (data.length === 0) {
+      barisPesan("Tidak ada arsip yang cocok dengan pencarian atau filter.");
+    } else {
+      isi(tbody, data.map((a) => baris(a)));
+    }
+
+    document.getElementById("info-halaman").textContent = total
+      ? `Menampilkan ${dari + 1}–${dari + data.length} dari ${formatAngka(total)} arsip`
       : "0 arsip";
-    gambarPaginasi(jumlahHalaman);
+    paginasi(document.getElementById("paginasi"), halaman, jumlahHalaman, (ke) => {
+      halaman = ke;
+      gambar();
+    });
     simpanKeUrl();
   }
 
+  function barisPesan(teks) {
+    isi(tbody, el("tr", {}, el("td", { colspan: 6, class: "kosong", text: teks })));
+  }
+
   function baris(a) {
-    const kategori = cariKategori(a.kategori_id);
-    const utama = kategoriUtama(a.kategori_id);
+    const k = kat.cari(a.kategori_id);
+    const utama = kat.utama(a.kategori_id);
     const urlDetail = `arsip-detail.html?id=${encodeURIComponent(a.id)}`;
 
     return el(
@@ -117,7 +173,7 @@ function mulai(sesi) {
         "td",
         { "data-label": "Kategori" },
         el("span", { text: utama?.nama ?? "—" }),
-        kategori?.induk_id ? el("span", { class: "sel-sub", text: kategori.nama }) : null,
+        k?.induk_id ? el("span", { class: "sel-sub", text: k.nama }) : null,
       ),
       el("td", { class: "sel-tanggal", "data-label": "Tanggal", text: formatTanggal(a.tanggal_dokumen) }),
       el("td", { "data-label": "Asal / Tujuan", text: a.asal_tujuan ?? "—" }),
@@ -138,12 +194,7 @@ function mulai(sesi) {
           bisaUbahArsip(a, sesi)
             ? el(
                 "a",
-                {
-                  class: "tombol-aksi",
-                  href: `arsip-form.html?id=${encodeURIComponent(a.id)}`,
-                  title: "Edit",
-                  "aria-label": `Edit ${a.judul}`,
-                },
+                { class: "tombol-aksi", href: `arsip-form.html?id=${encodeURIComponent(a.id)}`, title: "Edit", "aria-label": `Edit ${a.judul}` },
                 ikon("edit", 18),
               )
             : null,
@@ -179,17 +230,13 @@ function mulai(sesi) {
       bahaya: true,
     });
     if (!ya) return;
-    // MODE DEMO: hanya dihapus dari tampilan
-    semua = semua.filter((x) => x.id !== a.id);
-    toast("Arsip dipindahkan ke Tempat Sampah (demo).", "sukses");
+    const hasil = await pindahkanKeSampah(a.id);
+    if (hasil) {
+      toast(hasil, "bahaya");
+      return;
+    }
+    toast("Arsip dipindahkan ke Tempat Sampah.", "sukses");
     gambar();
-  }
-
-  function gambarPaginasi(jumlah) {
-    paginasi(document.getElementById("paginasi"), halaman, jumlah, (ke) => {
-      halaman = ke;
-      gambar();
-    });
   }
 
   function simpanKeUrl() {
@@ -210,7 +257,7 @@ function mulai(sesi) {
     jedaKetik = setTimeout(() => {
       halaman = 1;
       gambar();
-    }, 250);
+    }, 350);
   });
   for (const f of [fKategori, fTahun, fSifat]) {
     f.addEventListener("change", () => {

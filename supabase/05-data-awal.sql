@@ -3,7 +3,7 @@
 --
 -- Hanya data umum lembaga. JANGAN menulis data pribadi, email, atau
 -- password di file ini (repo public).
--- Data kategori awal ditambahkan di tahap berikutnya.
+-- Data kategori awal & lokasi fisik contoh: 06-kategori-awal.sql.
 -- =====================================================================
 
 begin;

@@ -29,6 +29,6 @@ Baca `docs/rancangan.md` sebelum mengerjakan apa pun. Dokumen itu adalah acuan u
 
 ## Konvensi kode
 - Nama file huruf kecil dengan tanda hubung (`arsip-form.html`).
-- Kode bersama di `assets/js/` (supabase.js, auth.js, layout.js, utils.js); logika per halaman di `assets/js/pages/`.
+- Kode bersama di `assets/js/` (supabase.js, auth.js, layout.js, utils.js, data.js, password.js); logika per halaman di `assets/js/pages/`.
 - Setiap halaman memanggil pengecekan login dari `auth.js` di awal.
 - Tampilan mengacu E-ARSIP: sidebar gelap, tema biru-ungu, responsif untuk HP.

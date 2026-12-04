@@ -11,10 +11,6 @@ import { el, ikon, isi, toast } from "../utils.js";
 
 const HALAMAN = {
   dashboard: { judul: "Dashboard", tahap: "7d" },
-  arsip: { judul: "Data Arsip", tahap: "7b" },
-  "arsip-form": { judul: "Tambah Arsip", tahap: "7b" },
-  "arsip-detail": { judul: "Detail Arsip", tahap: "7b" },
-  sampah: { judul: "Tempat Sampah", tahap: "7b" },
   users: { judul: "Kelola User", tahap: "7c" },
   laporan: { judul: "Laporan", tahap: "7d" },
   log: { judul: "Log Aktivitas", tahap: "7d" },
