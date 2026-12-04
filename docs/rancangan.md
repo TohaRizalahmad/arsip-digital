@@ -87,7 +87,7 @@ Database memakai 7 tabel; setiap arsip, user, kategori, dan lokasi menyimpan `un
 | `log_aktivitas` | id, unit_id, user_id, aksi (tambah/ubah/hapus/pulihkan/unduh/login), tabel, data_id, detail, waktu | Diisi trigger database, tidak bisa diubah dari web |
 | `pengaturan` | unit_id, maks_ukuran_file, tipe_file_diizinkan, format_nomor_arsip | Satu baris per unit |
 
-File disimpan di bucket private `arsip` dengan pola alamat `unit_id/tahun/id-arsip.pdf`, sehingga aturan akses file bisa dibatasi per unit.
+File disimpan di bucket private `arsip` dengan pola alamat `unit_id/tahun/uuid-acak.ext`, sehingga aturan akses file bisa dibatasi per unit. (Diubah di Tahap 5: semula `id-arsip`, tetapi file diunggah sebelum baris arsip dibuat, jadi nama file memakai uuid acak dari front-end.)
 
 ## Alur kerja
 
