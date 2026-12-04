@@ -26,6 +26,8 @@ const KELAS_AKSI = {
   ubah: "lencana-biru",
   hapus: "lencana-rahasia",
   pulihkan: "lencana-kuning",
+  hapus_permanen: "lencana-rahasia",
+  bersihkan: "lencana-abu",
   unduh: "",
   login: "lencana-abu",
 };
@@ -210,12 +212,20 @@ async function mulai() {
       return el("div", {}, el("span", { text: `User: ${nama}` }), sub ? el("span", { class: "sel-sub", text: sub }) : null);
     }
 
+    // Pembersihan file sisa (dicatat fungsi catat_bersihkan_file)
+    if (l.tabel === "storage") {
+      const jumlah = Number.isInteger(d.jumlah) ? d.jumlah : 0;
+      return el("span", { text: `${formatAngka(jumlah)} file sisa upload dihapus` });
+    }
+
     const judul = typeof d.judul === "string" ? d.judul : null;
     const kolom = Array.isArray(d.kolom) ? d.kolom.map((k) => NAMA_KOLOM[k] ?? String(k)).join(", ") : null;
+    // Arsip yang sudah dihapus permanen tidak punya halaman detail lagi
+    const adaHalaman = l.aksi !== "hapus_permanen";
     return el(
       "div",
       {},
-      l.tabel === "arsip" && POLA_UUID.test(l.data_id ?? "")
+      adaHalaman && l.tabel === "arsip" && POLA_UUID.test(l.data_id ?? "")
         ? el("a", { href: `arsip-detail.html?id=${encodeURIComponent(l.data_id)}`, text: judul ?? "Arsip" })
         : el("span", { text: judul ?? l.tabel ?? "—" }),
       kolom ? el("span", { class: "sel-sub", text: `Diubah: ${kolom}` }) : null,

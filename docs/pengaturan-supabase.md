@@ -63,7 +63,10 @@ Untuk database baru (misalnya arsip-prod), jalankan berurutan:
 7. `06-kategori-awal.sql` (9 kategori + sub-kategori, 3 lokasi fisik contoh; aman dijalankan ulang)
 8. `07-unduh.sql` (hak insert log untuk Edge Function `unduh` dan `kelola-user`, policy baca storage diperketat)
 9. `08-dashboard.sql` (fungsi `ringkasan_penyimpanan()` untuk kuota di Dashboard & Pengaturan; hanya angka total, tidak bisa dipanggil `anon`)
-10. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+10. `09-log-otomatis.sql` (trigger log tambah/ubah/hapus/pulihkan/hapus permanen arsip; nilai aksi baru `hapus_permanen` & `bersihkan`)
+11. `10-file-sisa.sql` (fungsi `daftar_file_sisa()` & `catat_bersihkan_file()` untuk panel File sisa di Pengaturan, khusus Operator)
+12. `11-cabut-hak-sisa.sql` (cabut hak bawaan TRUNCATE, TRIGGER, REFERENCES dari `authenticated`; TRUNCATE melewati RLS)
+13. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
 
 File yang sudah pernah dijalankan tidak perlu dijalankan ulang. Perubahan tabel berikutnya dibuat sebagai file migrasi baru (`01c-...sql`, dst.), bukan dengan mengedit file lama.
 

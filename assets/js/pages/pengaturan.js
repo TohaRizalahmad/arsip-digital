@@ -1,6 +1,6 @@
 // =====================================================================
 // Halaman Pengaturan
-//   Operator : Kategori, Lokasi fisik, Profil unit, Ganti password
+//   Operator : Kategori, Lokasi fisik, Profil unit, File sisa, Ganti password
 //   Lainnya  : Ganti password saja
 //
 // Tersambung ke Supabase (Tahap 7d). Yang menegakkan aturan adalah
@@ -11,15 +11,20 @@
 //     jaga_unit_relasi_kategori di 04-trigger.sql)
 //   * lokasi yang masih dipakai arsip tidak bisa dihapus (FK restrict)
 //   * profil unit: hanya nama & alamat (grant per kolom + RLS unit_update)
+//   * file sisa: daftar dari fungsi daftar_file_sisa() (Operator, unit
+//     sendiri, tidak dipakai arsip mana pun, umur > 24 jam); hapus lewat
+//     Storage API (policy arsip_file_delete); log lewat
+//     catat_bersihkan_file() (10-file-sisa.sql)
 // Bagian Operator tidak dibuat sama sekali untuk peran lain.
 // =====================================================================
 
 import { wajibLogin, keluar } from "../auth.js";
 import { pasangLayout } from "../layout.js";
 import { buatFormGantiPassword } from "../password.js";
-import { el, isi, ikon, idUnik, formatAngka, formatUkuran, konfirmasi, dialogForm, toast } from "../utils.js";
+import { el, isi, ikon, idUnik, formatAngka, formatUkuran, formatWaktu, konfirmasi, dialogForm, toast } from "../utils.js";
 import { supabase } from "../supabase.js";
 import {
+  BUCKET,
   KUOTA_STORAGE,
   MAKS_BYTE,
   ambilKategori,
@@ -76,6 +81,7 @@ async function mulai(sesi) {
     { id: "kategori", label: "Kategori", ikon: "kategori", buat: () => panelKategori(data) },
     { id: "lokasi", label: "Lokasi fisik", ikon: "arsip", buat: () => panelLokasi(data) },
     { id: "unit", label: "Profil unit", ikon: "info", buat: () => panelUnit(data, sesi) },
+    { id: "file-sisa", label: "File sisa", ikon: "file", buat: () => panelFileSisa() },
     { id: "password", label: "Ganti password", ikon: "kunci", buat: () => panelPassword(sesi) },
   ];
 
@@ -594,6 +600,149 @@ function panelUnit(data, sesi) {
       el("p", { class: "kartu-isi catatan-kecil", text: "Batas ini dijaga oleh bucket storage dan database, jadi tidak bisa diubah dari halaman ini." }),
     ),
   );
+}
+
+// =====================================================================
+// Panel: File sisa upload (Operator)
+//   File yang tidak dipakai arsip mana pun (termasuk Tempat Sampah) dan
+//   berumur > 24 jam. Penentu sebenarnya adalah database & policy
+//   storage; halaman ini hanya menampilkan dan meminta penghapusan.
+// =====================================================================
+const PER_HAPUS = 100; // nama file per permintaan Storage API
+
+function panelFileSisa() {
+  const tbody = el("tbody");
+  const ringkasan = el("span", { text: "" });
+  const tombolMuat = el("button", { type: "button", class: "tombol tombol-sekunder tombol-kecil", on: { click: () => muat() } }, ikon("reset", 16), "Muat ulang");
+  const tombolHapus = el("button", { type: "button", class: "tombol tombol-bahaya tombol-kecil", disabled: true, on: { click: () => bersihkan() } }, ikon("sampah", 16), "Hapus semua");
+  let daftar = [];
+  let sibuk = false;
+
+  const kartu = el(
+    "section",
+    { class: "kartu", "aria-labelledby": "judul-file-sisa" },
+    el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-file-sisa", text: "File sisa upload" }), el("div", { class: "grup-aksi" }, tombolMuat, tombolHapus)),
+    el(
+      "p",
+      { class: "kartu-isi catatan-kecil" },
+      "File yang terunggah tetapi tidak dipakai arsip mana pun, misalnya karena form tidak jadi disimpan. ",
+      "Hanya file berumur lebih dari 24 jam yang ditampilkan, supaya upload yang sedang berlangsung tidak ikut terhapus. ",
+      "File arsip di Tempat Sampah tidak termasuk.",
+    ),
+    el(
+      "div",
+      { class: "tabel-wadah" },
+      el(
+        "table",
+        { class: "tabel tabel-responsif" },
+        el(
+          "thead",
+          {},
+          el(
+            "tr",
+            {},
+            el("th", { scope: "col", text: "File" }),
+            el("th", { scope: "col", class: "kanan", text: "Ukuran" }),
+            el("th", { scope: "col", text: "Diunggah" }),
+          ),
+        ),
+        tbody,
+      ),
+    ),
+    el("div", { class: "kaki-tabel" }, ringkasan),
+  );
+
+  function pesan(teks) {
+    isi(tbody, el("tr", {}, el("td", { class: "kosong", colspan: 3, text: teks })));
+  }
+
+  function gambar() {
+    const total = daftar.reduce((n, f) => n + Number(f.ukuran ?? 0), 0);
+    ringkasan.textContent = daftar.length ? `${formatAngka(daftar.length)} file · ${formatUkuran(total)}` : "";
+    tombolHapus.disabled = sibuk || daftar.length === 0;
+    tombolMuat.disabled = sibuk;
+    if (!daftar.length) {
+      pesan("Tidak ada file sisa. Penyimpanan bersih.");
+      return;
+    }
+    isi(
+      tbody,
+      daftar.map((f) =>
+        el(
+          "tr",
+          {},
+          // Nama file berupa UUID buatan sistem; tetap ditampilkan sebagai teks
+          el("td", { class: "sel-utama", "data-label": "File" }, el("span", { class: "sel-judul", text: String(f.nama).split("/").pop() }), el("span", { class: "sel-sub", text: `Folder ${String(f.nama).split("/")[1] ?? "—"}` })),
+          el("td", { class: "kanan sel-nowrap", "data-label": "Ukuran", text: formatUkuran(Number(f.ukuran ?? 0)) }),
+          el("td", { class: "sel-tanggal", "data-label": "Diunggah" }, el("time", { datetime: f.dibuat_pada, text: formatWaktu(f.dibuat_pada) })),
+        ),
+      ),
+    );
+  }
+
+  async function muat() {
+    sibuk = true;
+    tombolHapus.disabled = true;
+    tombolMuat.disabled = true;
+    pesan("Memeriksa penyimpanan…");
+    const { data, error } = await supabase.rpc("daftar_file_sisa");
+    sibuk = false;
+    if (error) {
+      daftar = [];
+      gambar();
+      pesan(pesanGalat(error, "Gagal memeriksa file sisa (jalankan 10-file-sisa.sql)."));
+      return;
+    }
+    daftar = Array.isArray(data) ? data : [];
+    gambar();
+  }
+
+  async function bersihkan() {
+    const jumlah = daftar.length;
+    if (!jumlah) return;
+    const ya = await konfirmasi({
+      judul: "Hapus file sisa?",
+      pesan: el("p", {}, el("strong", { text: `${formatAngka(jumlah)} file` }), " yang tidak dipakai arsip mana pun akan dihapus permanen dari penyimpanan. Tindakan ini tidak bisa dibatalkan."),
+      tombol: "Hapus semua",
+      bahaya: true,
+    });
+    if (!ya) return;
+
+    sibuk = true;
+    gambar();
+    const nama = daftar.map((f) => String(f.nama));
+    const terhapus = [];
+    let galatTerakhir = null;
+    for (let i = 0; i < nama.length; i += PER_HAPUS) {
+      // Policy arsip_file_delete memeriksa ulang di server: unit sendiri,
+      // Operator, dan file tidak dipakai arsip aktif
+      const { data, error } = await supabase.storage.from(BUCKET).remove(nama.slice(i, i + PER_HAPUS));
+      if (error) {
+        galatTerakhir = error;
+        continue;
+      }
+      for (const o of data ?? []) if (typeof o?.name === "string") terhapus.push(o.name);
+    }
+
+    if (terhapus.length) {
+      // Pencatat log memeriksa sendiri bahwa file memang sudah tidak ada
+      const { error } = await supabase.rpc("catat_bersihkan_file", { p_nama: terhapus });
+      if (error) console.error(error);
+    }
+
+    sibuk = false;
+    if (galatTerakhir) {
+      toast(pesanGalat(galatTerakhir, "Sebagian file gagal dihapus."), "bahaya");
+    } else if (terhapus.length < jumlah) {
+      toast(`${formatAngka(terhapus.length)} dari ${formatAngka(jumlah)} file dihapus. Sisanya mungkin sudah dipakai arsip atau dihapus orang lain.`);
+    } else {
+      toast(`${formatAngka(terhapus.length)} file sisa dihapus.`, "sukses");
+    }
+    await muat();
+  }
+
+  muat();
+  return kartu;
 }
 
 // =====================================================================

@@ -5,15 +5,16 @@
 // Operator & Kepala Sekolah memang boleh melihat semua arsip unitnya,
 // termasuk Rahasia, jadi hasil query = isi laporan. Arsip di Tempat
 // Sampah tidak dihitung. Satu tahun diambil bertahap per 1000 baris.
-// TAHAP 8 — Ekspor Excel: buat CSV/XLSX di browser. WAJIB menetralkan
-// "formula injection": sel teks yang diawali = + - @ (atau tab/CR)
-// diberi awalan ' supaya tidak dijalankan sebagai rumus oleh Excel.
+// Ekspor Excel (Tahap 8): file .xlsx dibuat di browser dari angka yang
+// sama dengan tampilan (xlsx.js). Teks ditulis sebagai sel teks, bukan
+// rumus, dan awalan = + - @ tab/CR dinetralkan (formula injection).
 // =====================================================================
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
 import { supabase } from "../supabase.js";
 import { ambilKategori, ambilSemua, petaKategori, pesanGalat } from "../data.js";
+import { buatXlsx, unduhBlob } from "../xlsx.js";
 import {
   el,
   isi,
@@ -117,9 +118,7 @@ async function mulai(sesi) {
   for (const f of [fKategori, fSifat]) f.addEventListener("change", () => tahunTermuat !== null && gambar());
 
   // --- Tombol ---
-  document.getElementById("tombol-excel").addEventListener("click", () => {
-    toast("Ekspor Excel dibuat di Tahap 8.");
-  });
+  document.getElementById("tombol-excel").addEventListener("click", eksporExcel);
   document.getElementById("tombol-cetak").addEventListener("click", () => window.print());
   // Tabel bulanan ikut tercetak walau sedang dilipat
   const lipat = document.getElementById("lipat-bulan");
@@ -135,22 +134,31 @@ async function mulai(sesi) {
   await muatTahun();
 
   // -------------------------------------------------------------------
-  function gambar() {
-    const tahun = tahunTermuat;
+  /** Arsip tahun termuat yang lolos filter kategori & sifat. */
+  function dataTersaring() {
     const idKat = fKategori.value;
     const sifat = fSifat.value;
-
-    const data = semua.filter(
+    return semua.filter(
       (a) =>
         (!idKat || kategoriUtama(a.kategori_id)?.id === idKat) &&
         (sifat !== "rahasia" || a.rahasia) &&
         (sifat !== "biasa" || !a.rahasia),
     );
+  }
 
+  function teksFilter() {
+    const idKat = fKategori.value;
+    const sifat = fSifat.value;
     const namaKat = idKat ? pohon.find((k) => k.id === idKat)?.nama : null;
-    const keterangan = [`Tahun ${tahun}`, namaKat, sifat ? (sifat === "rahasia" ? "Rahasia" : "Biasa") : null]
+    return [`Tahun ${tahunTermuat}`, namaKat, sifat ? (sifat === "rahasia" ? "Rahasia" : "Biasa") : null]
       .filter(Boolean)
       .join(" · ");
+  }
+
+  function gambar() {
+    const tahun = tahunTermuat;
+    const data = dataTersaring();
+    const keterangan = teksFilter();
     document.getElementById("sub-laporan").textContent = `Rekap arsip ${keterangan}.`;
     document.getElementById("judul-cetak").textContent =
       `Laporan Arsip ${sesi.unit_nama ?? ""} — ${keterangan} — dicetak ${formatTanggal(new Date().toISOString())}`;
@@ -191,8 +199,8 @@ async function mulai(sesi) {
     );
   }
 
-  function gambarBulan(data, tahun) {
-    // Bulan dari tanggal dokumen; arsip tanpa tanggal dihitung terpisah
+  /** Jumlah per bulan dari tanggal dokumen; arsip tanpa tanggal dihitung terpisah. */
+  function hitungPerBulan(data) {
     const perBulan = Array.from({ length: 12 }, () => 0);
     let tanpaTanggal = 0;
     for (const a of data) {
@@ -200,6 +208,11 @@ async function mulai(sesi) {
       if (b >= 1 && b <= 12) perBulan[b - 1]++;
       else tanpaTanggal++;
     }
+    return { perBulan, tanpaTanggal };
+  }
+
+  function gambarBulan(data, tahun) {
+    const { perBulan, tanpaTanggal } = hitungPerBulan(data);
 
     // Skala "rapi": puncak dibulatkan ke kelipatan 2 langkah
     const maks = Math.max(...perBulan);
@@ -276,13 +289,14 @@ async function mulai(sesi) {
     });
   }
 
-  function gambarKategori(data) {
-    // Tanpa filter kategori: semua kategori tampil (termasuk yang 0)
+  /** Baris tabel kategori: tanpa filter semua kategori aktif tampil (termasuk 0); nonaktif hanya bila punya arsip. */
+  function kategoriTampil(data) {
     const baris = hitungPerKategori(data);
-    // Kategori nonaktif hanya tampil bila punya arsip
-    const tampil = fKategori.value
-      ? baris.filter((k) => k.jumlah > 0)
-      : baris.filter((k) => k.aktif || k.jumlah > 0);
+    return fKategori.value ? baris.filter((k) => k.jumlah > 0) : baris.filter((k) => k.aktif || k.jumlah > 0);
+  }
+
+  function gambarKategori(data) {
+    const tampil = kategoriTampil(data);
     const maks = Math.max(1, ...tampil.map((k) => k.jumlah));
     const tbody = tbodyKategori;
 
@@ -322,5 +336,56 @@ async function mulai(sesi) {
         el("td", { "data-label": "" }),
       ),
     );
+  }
+
+  // -------------------------------------------------------------------
+  // Ekspor Excel — angka sama persis dengan tampilan (filter yang sama)
+  // -------------------------------------------------------------------
+  function eksporExcel() {
+    if (tahunTermuat === null) {
+      toast("Laporan belum selesai dimuat.");
+      return;
+    }
+    const tahun = tahunTermuat;
+    const data = dataTersaring();
+    const kategori = kategoriTampil(data);
+    const { perBulan, tanpaTanggal } = hitungPerBulan(data);
+    const kb = (b) => Math.round((b / 1024) * 10) / 10;
+    const tebal = (v) => ({ v, tebal: true });
+    const kepala = [
+      [tebal(`Laporan Arsip ${sesi.unit_nama ?? ""}`.trim())],
+      [teksFilter()],
+      [`Dibuat ${formatTanggal(new Date().toISOString())}`],
+      [],
+    ];
+    const total = (kunci) => kategori.reduce((n, k) => n + k[kunci], 0);
+
+    const blob = buatXlsx([
+      {
+        nama: "Per kategori",
+        lebar: [40, 10, 10, 10, 14],
+        baris: [
+          ...kepala,
+          ["Kategori", "Biasa", "Rahasia", "Jumlah", "Ukuran (KB)"].map(tebal),
+          ...kategori.map((k) => [k.aktif ? k.nama : `${k.nama} (nonaktif)`, k.biasa, k.rahasia, k.jumlah, kb(k.ukuran)]),
+          ["Total", total("biasa"), total("rahasia"), total("jumlah"), kb(total("ukuran"))].map(tebal),
+        ],
+      },
+      {
+        nama: "Per bulan",
+        lebar: [26, 10],
+        baris: [
+          ...kepala,
+          ["Bulan", "Jumlah"].map(tebal),
+          ...perBulan.map((n, i) => [NAMA_BULAN_PANJANG[i], n]),
+          ...(tanpaTanggal ? [["Tanpa tanggal dokumen", tanpaTanggal]] : []),
+          ["Total", data.length].map(tebal),
+        ],
+      },
+    ]);
+
+    // Nama file hanya dari angka & teks tetap (tanpa input user)
+    unduhBlob(blob, `laporan-arsip-${tahun}.xlsx`);
+    toast("File Excel dibuat.", "sukses");
   }
 }

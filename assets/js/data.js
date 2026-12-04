@@ -28,6 +28,8 @@ const KALIMAT_AKSI = {
   ubah: "mengubah data arsip",
   hapus: "memindahkan ke Tempat Sampah",
   pulihkan: "memulihkan arsip",
+  hapus_permanen: "menghapus arsip secara permanen",
+  bersihkan: "membersihkan file sisa upload",
   unduh: "mengunduh file",
   login: "masuk ke aplikasi",
 };
@@ -36,6 +38,8 @@ const LABEL_AKSI = {
   ubah: "Ubah",
   hapus: "Hapus",
   pulihkan: "Pulihkan",
+  hapus_permanen: "Hapus permanen",
+  bersihkan: "Bersihkan file",
   unduh: "Unduh",
   login: "Login",
 };
@@ -53,6 +57,8 @@ export const PILIHAN_AKSI = {
   ubah: "Ubah",
   hapus: "Hapus",
   pulihkan: "Pulihkan",
+  hapus_permanen: "Hapus permanen",
+  bersihkan: "Bersihkan file",
   pratinjau: "Pratinjau",
   unduh: "Unduh",
   login: "Login",
