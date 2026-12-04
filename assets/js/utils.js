@@ -298,25 +298,50 @@ export function tampilkanPesanKilat() {
  * @param {{judul: string, pesan: string|Node, tombol?: string, bahaya?: boolean}} opsi
  * @returns {Promise<boolean>}
  */
-export function konfirmasi({ judul, pesan, tombol = "Ya, lanjutkan", bahaya = false }) {
+export function konfirmasi({ judul, pesan, tombol = "Ya, lanjutkan", bahaya = false, ketik = null }) {
   return new Promise((selesai) => {
+    const idJudul = idUnik("dialog-judul");
+    const tombolYa = el("button", {
+      class: `tombol ${bahaya ? "tombol-bahaya" : "tombol-primer"}`,
+      value: "ya",
+      text: tombol,
+      disabled: !!ketik,
+    });
+
+    // Konfirmasi tegas: tombol baru aktif setelah kata tertentu diketik
+    let bidangKetik = null;
+    if (ketik) {
+      const input = el("input", {
+        type: "text",
+        autocomplete: "off",
+        spellcheck: "false",
+        "aria-describedby": `${idJudul}-ketik`,
+      });
+      input.addEventListener("input", () => {
+        tombolYa.disabled = input.value.trim() !== ketik;
+      });
+      bidangKetik = el(
+        "label",
+        { class: "bidang bidang-ketik" },
+        el("span", { id: `${idJudul}-ketik` }, "Ketik ", el("code", { text: ketik }), " untuk melanjutkan"),
+        input,
+      );
+    }
+
     const dialog = el(
       "dialog",
-      { class: "dialog", "aria-labelledby": "dialog-judul" },
+      { class: "dialog", "aria-labelledby": idJudul },
       el(
         "form",
         { method: "dialog" },
-        el("h2", { id: "dialog-judul", text: judul }),
+        el("h2", { id: idJudul, text: judul }),
         el("div", { class: "dialog-isi" }, pesan),
+        bidangKetik,
         el(
           "div",
           { class: "dialog-aksi" },
           el("button", { class: "tombol tombol-sekunder", value: "batal", text: "Batal" }),
-          el("button", {
-            class: `tombol ${bahaya ? "tombol-bahaya" : "tombol-primer"}`,
-            value: "ya",
-            text: tombol,
-          }),
+          tombolYa,
         ),
       ),
     );
@@ -326,8 +351,79 @@ export function konfirmasi({ judul, pesan, tombol = "Ya, lanjutkan", bahaya = fa
     });
     document.body.append(dialog);
     dialog.showModal();
-    dialog.querySelector('button[value="batal"]').focus();
+    (bidangKetik?.querySelector("input") ?? dialog.querySelector('button[value="batal"]')).focus();
   });
+}
+
+let nomorId = 0;
+export function idUnik(awalan = "id") {
+  return `${awalan}-${++nomorId}`;
+}
+
+/**
+ * Dialog berisi form. `saatKirim(form)` mengembalikan pesan salah (string)
+ * untuk tetap membuka dialog, atau null bila berhasil.
+ * @returns {Promise<boolean>} true bila form berhasil dikirim
+ */
+export function dialogForm({ judul, isi: isiForm, tombol = "Simpan", saatKirim }) {
+  return new Promise((selesai) => {
+    const idJudul = idUnik("dialog-judul");
+    const pesan = el("div", { class: "peringatan peringatan-bahaya", role: "alert", hidden: true });
+    const tombolKirim = el("button", { class: "tombol tombol-primer", type: "submit", text: tombol });
+    const form = el(
+      "form",
+      { novalidate: true },
+      el("h2", { id: idJudul, text: judul }),
+      pesan,
+      el("div", { class: "dialog-bidang" }, isiForm),
+      el(
+        "div",
+        { class: "dialog-aksi" },
+        el("button", { class: "tombol tombol-sekunder", type: "button", text: "Batal", on: { click: () => tutup(false) } }),
+        tombolKirim,
+      ),
+    );
+    const dialog = el("dialog", { class: "dialog dialog-lebar", "aria-labelledby": idJudul }, form);
+    let berhasil = false;
+    const tutup = (hasil) => {
+      berhasil = hasil;
+      dialog.close();
+    };
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      pesan.hidden = true;
+      tombolKirim.disabled = true;
+      try {
+        const salah = await saatKirim(form);
+        if (salah) {
+          isi(pesan, ikon("peringatan", 18), el("span", { text: salah }));
+          pesan.hidden = false;
+          return;
+        }
+        tutup(true);
+      } finally {
+        tombolKirim.disabled = false;
+      }
+    });
+    dialog.addEventListener("close", () => {
+      selesai(berhasil);
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    form.querySelector("input:not([type=hidden]):not([disabled]), select, textarea")?.focus();
+  });
+}
+
+/** Salin teks ke clipboard. */
+export async function salinTeks(teks) {
+  try {
+    await navigator.clipboard.writeText(teks);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

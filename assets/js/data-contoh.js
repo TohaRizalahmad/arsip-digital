@@ -10,6 +10,7 @@ export const UNIT = {
   id: "u-smk",
   nama: "SMK Al Falah Rumbia",
   jenjang: "SMK",
+  alamat: "Rumbia (alamat contoh)",
 };
 
 // Kuota Storage paket Free Supabase
@@ -73,6 +74,8 @@ const BARIS = [
   ["a16", "-", "Surat Edaran Libur Semester Ganjil", "k1-4", "2025-12-12", "Wali murid", false, "l1", 0.2, "pdf", "p-st1"],
   ["a17", "-", "Daftar Siswa Baru PPDB 2026", "k4-1", "2026-07-08", "Internal", false, "l2", 0.8, "pdf", "p-st2"],
   ["a18", "-", "Draf Proposal Lomba (salah unggah)", "k9-4", "2026-10-02", "Internal", false, null, 0.3, "docx", "p-st1", "2026-10-03T09:12:00+08:00"],
+  ["a19", "-", "Undangan Rapat Komite (terunggah dua kali)", "k1-2", "2026-11-05", "Komite Sekolah", false, "l1", 0.3, "pdf", "p-st2", "2026-11-06T10:40:00+08:00"],
+  ["a20", "-", "Draf Rekap Honor Pembina Ekskul (versi lama)", "k8-2", "2026-09-28", "Internal", true, "l3", 0.5, "pdf", "p-op2", "2026-11-28T14:05:00+08:00"],
 ];
 
 const MIME = {
@@ -105,6 +108,10 @@ export const ARSIP = BARIS.map(([id, nomor, judul, kategori_id, tanggal, asal, r
   dihapus_pada: dihapus ?? null,
   dihapus_oleh: dihapus ? "p-op1" : null,
 }));
+
+// Siapa yang memindahkan ke Tempat Sampah (default p-op1)
+Object.assign(ARSIP.find((a) => a.id === "a19"), { dihapus_oleh: "p-st2" });
+Object.assign(ARSIP.find((a) => a.id === "a20"), { dihapus_oleh: "p-op2" });
 
 // Arsip yang pernah diubah (sesuai LOG di bawah)
 for (const [id, oleh, waktu] of [

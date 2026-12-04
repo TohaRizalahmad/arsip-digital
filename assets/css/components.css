@@ -650,6 +650,147 @@
   gap: 8px;
 }
 
+.dialog-lebar {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.dialog-bidang {
+  margin-top: 16px;
+}
+
+.dialog form > .peringatan {
+  margin: 12px 0 0;
+}
+
+.bidang-ketik {
+  margin: -6px 0 22px;
+}
+
+.bidang-ketik code,
+.kotak-rahasia code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bahaya-muda);
+  color: #991b1b;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-weight: 700;
+}
+
+/* Password sementara (tampil sekali) */
+.kotak-rahasia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid #d9d6fe;
+  border-radius: 10px;
+  background: #f7f6ff;
+}
+
+.kotak-rahasia output {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  color: var(--teks);
+}
+
+/* --- Tab --- */
+.tab-daftar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+  background: #fff;
+  overflow-x: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tab-daftar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--teks-2);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-daftar button:hover {
+  color: var(--teks);
+  background: var(--latar);
+}
+
+.tab-daftar button[aria-selected="true"] {
+  color: #fff;
+  background: var(--gradien);
+}
+
+/* --- Daftar kategori bertingkat --- */
+.pohon {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pohon-baris {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--garis);
+}
+
+.pohon-baris.sub {
+  padding-left: 52px;
+  background: #fcfcff;
+}
+
+.pohon-baris .nama {
+  flex: 1;
+  min-width: 0;
+}
+
+.pohon-baris.nonaktif .nama {
+  color: var(--teks-3);
+}
+
+.pohon-baris.induk .nama {
+  font-weight: 650;
+}
+
+.pohon > li:last-child > .pohon-baris:last-child,
+.pohon > li:last-child .pohon:last-child > li:last-child .pohon-baris {
+  border-bottom: 0;
+}
+
+@media (max-width: 520px) {
+  .pohon-baris {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+
+  .pohon-baris.sub {
+    padding-left: 32px;
+  }
+}
+
+.kartu-kepala .tombol {
+  flex: none;
+}
+
 /* --- Form 2 kolom --- */
 .tata-form {
   display: grid;
@@ -1564,6 +1705,10 @@
     var(--latar);
 }
 
+.form-password button[type="submit"] {
+  width: 100%;
+}
+
 .halaman-tengah .login-kartu {
   max-width: 440px;
 }
@@ -1606,5 +1751,192 @@
 
   .login-kartu {
     padding: 24px;
+  }
+}
+
+/* --- Kelola User --- */
+.lencana-akun {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.tumpuk-lencana {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dialog-catatan {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--teks-3, var(--teks-2));
+}
+
+.dialog-isi-rapat {
+  margin-bottom: 0;
+}
+
+.dialog form > .peringatan + .centang-konfirmasi {
+  margin-top: 14px;
+}
+
+.centang-konfirmasi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.centang-konfirmasi input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primer);
+}
+
+/* --- Tempat Sampah --- */
+.kartu-jarak {
+  margin-top: 24px;
+}
+
+.tombol-bahaya-garis {
+  color: #b91c1c;
+  background: #fff;
+  border: 1px solid #f5c2c2;
+}
+
+.tombol-bahaya-garis:hover:not(:disabled) {
+  background: var(--bahaya-muda);
+}
+
+.teks-sedang {
+  color: var(--teks-2);
+  max-width: 72ch;
+}
+
+.daftar-poin {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--teks-2);
+  font-size: 14px;
+}
+
+.daftar-poin li + li {
+  margin-top: 4px;
+}
+
+.dialog .daftar-poin {
+  margin-bottom: 4px;
+}
+
+.baris-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.catatan-kecil {
+  font-size: 13px;
+  color: var(--teks-3);
+}
+
+.dialog-isi > div > .peringatan {
+  margin: 0;
+}
+
+/* --- Pengaturan --- */
+.peringatan-dalam {
+  margin: 16px 20px 4px;
+}
+
+.lencana-sebaris {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.pohon-jumlah {
+  flex: none;
+  min-width: 72px;
+  font-size: 13px;
+  color: var(--teks-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pohon-baris .grup-aksi {
+  flex: none;
+  min-width: 180px;
+  align-items: center;
+}
+
+.dua-kolom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.grid-pengaturan {
+  align-items: start;
+}
+
+.form-unit .tombol[type="submit"] {
+  margin-top: 4px;
+}
+
+.kartu-sempit {
+  max-width: 560px;
+}
+
+@media (max-width: 520px) {
+  .pohon-baris .nama {
+    flex-basis: 100%;
+  }
+
+  .pohon-jumlah {
+    min-width: 0;
+    text-align: left;
+    flex: 1;
+  }
+
+  .pohon-baris .grup-aksi {
+    min-width: 0;
+  }
+}
+
+.sel-aksi .tombol {
+  white-space: nowrap;
+}
+
+@media (min-width: 641px) {
+  .tabel-sampah .sel-utama {
+    min-width: 280px;
+  }
+}
+
+.form-password > .teks-sedang {
+  margin-bottom: 14px;
+}
+
+/* Tab di HP: 2 kolom, tanpa scroll ke samping */
+@media (max-width: 520px) {
+  .tab-daftar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .tab-daftar button {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .kotak-rahasia output {
+    font-size: 15px;
+    letter-spacing: 0.02em;
   }
 }

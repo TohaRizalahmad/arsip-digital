@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Pengaturan · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Pengaturan</h1>
+          <p id="sub-judul">Kategori, lokasi penyimpanan fisik, profil unit, dan password akun Anda.</p>
+        </div>
+      </div>
+
+      <!-- Tab dan panel diisi oleh pengaturan.js sesuai peran -->
+      <div id="tab" class="tab-daftar" role="tablist" aria-label="Bagian pengaturan" hidden></div>
+      <div id="panel"></div>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/pengaturan.js"></script>
+</body>
+</html>

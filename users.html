@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Kelola User · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Kelola User</h1>
+          <p>Satu orang satu akun. Pengguna yang keluar dinonaktifkan, bukan dihapus, supaya log tetap utuh.</p>
+        </div>
+        <button type="button" class="tombol tombol-primer" id="tombol-tambah">Tambah user</button>
+      </div>
+
+      <div id="peringatan-operator" class="peringatan peringatan-kuning" role="status" hidden></div>
+
+      <section class="kartu" aria-label="Daftar user">
+        <div class="tabel-wadah">
+          <table class="tabel tabel-responsif">
+            <thead>
+              <tr>
+                <th scope="col">Nama</th>
+                <th scope="col">Jabatan</th>
+                <th scope="col">Peran</th>
+                <th scope="col">Status</th>
+                <th scope="col">Login terakhir</th>
+                <th scope="col"><span class="sr-only">Aksi</span></th>
+              </tr>
+            </thead>
+            <tbody id="tabel-user"></tbody>
+          </table>
+        </div>
+        <div class="kaki-tabel">
+          <span id="info-user"></span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/users.js"></script>
+</body>
+</html>
