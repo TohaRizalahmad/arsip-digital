@@ -1,0 +1,20 @@
+# Rahasia & konfigurasi lokal — JANGAN pernah di-upload
+.env
+.env.*
+*.key
+service_role*
+
+# Supabase CLI (file sementara)
+supabase/.temp/
+supabase/.branches/
+
+# Data asli / contoh berisi data pribadi
+data-asli/
+*.sql.backup
+backup/
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+node_modules/
