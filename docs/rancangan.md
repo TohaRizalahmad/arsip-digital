@@ -173,8 +173,8 @@ Rancangan ini menyelesaikan Tahap 1; keamanan database (Tahap 4–5) dikerjakan 
 - **Pembersihan file sisa upload (Operator)**: daftar file di bucket `arsip` unit sendiri yang tidak dipakai arsip mana pun (status `kosong`), lebih tua dari 24 jam, dengan tombol hapus. Policy hapus untuk Operator sudah ada di `03-storage.sql`.
 - **Log aksi Kelola User**: perubahan lewat Edge Function berjalan sebagai service_role, jadi pelakunya dicatat oleh Edge Function itu sendiri (bukan trigger biasa).
 - **Kuota penyimpanan di Dashboard**: Staf tidak bisa menjumlah ukuran file Rahasia lewat RLS, jadi angka kuota diambil dari fungsi/view khusus yang hanya mengembalikan total.
-- **Mode demo dihapus**: `MODE_DEMO = false`, bar pengganti peran di topbar dibuang, `data-contoh.js` tidak dipakai lagi; peran dibaca dari tabel `profiles` setiap halaman dimuat.
-- **CSP**: tambahkan domain proyek Supabase ke `connect-src` (dan CDN Supabase JS ke `script-src`, versi dikunci) di meta tag setiap halaman.
+- ✅ **Mode demo dihapus** (Tahap 7a): bar pengganti peran, login demo, dan `data-contoh.js` dibuang; peran dibaca dari tabel `profiles` setiap halaman dimuat.
+- ✅ **CSP** (Tahap 7a): `connect-src` = `'self'` + domain proyek Supabase. Supabase JS disimpan di `assets/vendor/` (versi dikunci, hash dicek), jadi `script-src` tetap `'self'` tanpa CDN.
 
 **Catatan ke depan**
 

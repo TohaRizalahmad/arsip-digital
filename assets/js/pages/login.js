@@ -3,23 +3,35 @@
 // =====================================================================
 
 import { el, ikon } from "../utils.js";
-import { MODE_DEMO, ambilSesi, masuk, tujuanSetelahLogin } from "../auth.js";
-import { USERS, PASSWORD_DEMO } from "../data-contoh.js";
-import { NAMA_PERAN } from "../utils.js";
+import { ambilSesi, masuk, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
-const next = new URLSearchParams(location.search).get("next");
-
-// Sudah login -> langsung ke tujuan
-if (ambilSesi()) {
-  location.replace(tujuanSetelahLogin(next));
-}
+const param = new URLSearchParams(location.search);
+const next = param.get("next");
 
 const form = document.getElementById("form-login");
 const inputEmail = document.getElementById("email");
 const inputPassword = document.getElementById("password");
 const tombolMasuk = document.getElementById("tombol-masuk");
 const pesan = document.getElementById("pesan-login");
+const info = document.getElementById("info-login");
 const tombolLihat = document.getElementById("lihat-password");
+
+// Sudah login -> langsung ke tujuan (gagal koneksi: tetap tampilkan form)
+try {
+  const sesi = await ambilSesi();
+  if (sesi?.aktif) {
+    location.replace(sesi.wajib_ganti_password ? "ganti-password.html" : tujuanSetelahLogin(next));
+  }
+} catch {
+  /* abaikan, pengguna tetap bisa mencoba masuk */
+}
+
+// Pesan dari halaman lain: hanya kode yang dikenal (teks tidak diambil dari URL)
+const kode = param.get("pesan");
+if (kode && Object.hasOwn(PESAN_LOGIN, kode)) {
+  info.replaceChildren(ikon("info", 18), el("span", { text: PESAN_LOGIN[kode] }));
+  info.hidden = false;
+}
 
 // --- Tampilkan / sembunyikan password ---
 tombolLihat.append(ikon("mata", 18));
@@ -32,6 +44,7 @@ tombolLihat.addEventListener("click", () => {
 });
 
 function tampilkanPesan(teks) {
+  info.hidden = true;
   pesan.replaceChildren(ikon("peringatan", 18), el("span", { text: teks }));
   pesan.hidden = false;
 }
@@ -62,37 +75,3 @@ form.addEventListener("submit", async (e) => {
     tombolMasuk.textContent = "Masuk";
   }
 });
-
-// --- Daftar akun contoh (mode demo saja) ---
-if (MODE_DEMO) {
-  const kotak = document.getElementById("demo-akun");
-  kotak.append(
-    el("strong", { text: "Mode demo — akun contoh" }),
-    el("span", { text: `Password semua akun: ${PASSWORD_DEMO}` }),
-    el(
-      "ul",
-      {},
-      USERS.map((u) =>
-        el(
-          "li",
-          {},
-          el("button", {
-            type: "button",
-            text: u.email,
-            on: {
-              click: () => {
-                inputEmail.value = u.email;
-                inputPassword.value = PASSWORD_DEMO;
-                inputPassword.focus();
-              },
-            },
-          }),
-          ` — ${NAMA_PERAN[u.peran]}`,
-          !u.aktif ? " (nonaktif)" : "",
-          u.wajib_ganti_password ? " (wajib ganti password)" : "",
-        ),
-      ),
-    ),
-  );
-  kotak.hidden = false;
-}

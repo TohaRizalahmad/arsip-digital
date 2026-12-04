@@ -1,24 +1,18 @@
 // =====================================================================
 // auth.js — Login, sesi, dan pengecekan akses halaman
 //
-// TAHAP 6 (MODE_DEMO = true): login memakai data contoh dan sesi
-// disimpan di localStorage.
+// * Login lewat Supabase Auth (email + password).
+// * Peran, unit, aktif, dan wajib_ganti_password dibaca dari tabel
+//   profiles SETIAP halaman dimuat, bukan dari localStorage / JWT.
 //
-// TAHAP 7 WAJIB:
-//   * Login lewat supabase.auth.signInWithPassword.
-//   * Peran, unit, aktif, wajib_ganti_password dibaca dari tabel
-//     profiles SETIAP halaman dimuat — JANGAN dari localStorage.
-//   * MODE_DEMO = false dan pengganti peran di topbar dihapus.
-//
-// Ingat: pengecekan di sini hanya untuk alur tampilan. Pengaman
+// Ingat: pengecekan di sini hanya untuk alur tampilan. Siapa pun bisa
+// memanggil API Supabase langsung dengan publishable key. Pengaman
 // sebenarnya adalah RLS di database (02-rls.sql, 03-storage.sql).
 // =====================================================================
 
-import { USERS, PASSWORD_DEMO } from "./data-contoh.js";
+import { supabase } from "./supabase.js";
+import { el, ikon } from "./utils.js";
 
-export const MODE_DEMO = true;
-
-const KUNCI_SESI = "arsip-demo-sesi";
 const SEMUA = ["operator", "kepsek", "staf"];
 
 export const PERAN = SEMUA;
@@ -37,55 +31,101 @@ export const HAK_HALAMAN = {
   "ganti-password": SEMUA,
 };
 
+const KOLOM_PROFIL = "id, unit_id, nama_lengkap, jabatan, peran, aktif, wajib_ganti_password, unit(nama)";
+
+// Pesan untuk halaman login (?pesan=...). Hanya kode dari daftar ini.
+export const PESAN_LOGIN = {
+  nonaktif: "Akun Anda tidak aktif. Hubungi Operator sekolah.",
+  "password-diganti": "Password berhasil diganti. Silakan masuk dengan password baru.",
+  "sesi-habis": "Sesi Anda berakhir. Silakan masuk lagi.",
+};
+
 // ---------------------------------------------------------------------
 // Sesi
 // ---------------------------------------------------------------------
-export function ambilSesi() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KUNCI_SESI) ?? "null");
-    if (s && typeof s.id === "string" && SEMUA.includes(s.peran) && typeof s.nama_lengkap === "string") {
-      return s;
-    }
-  } catch {
-    /* sesi rusak -> dianggap belum login */
-  }
-  localStorage.removeItem(KUNCI_SESI);
-  return null;
-}
 
-export function simpanSesi(sesi) {
-  // Password TIDAK pernah disimpan
-  const { id, nama_lengkap, jabatan, email, peran, wajib_ganti_password } = sesi;
-  localStorage.setItem(
-    KUNCI_SESI,
-    JSON.stringify({ id, nama_lengkap, jabatan, email, peran, wajib_ganti_password: !!wajib_ganti_password }),
-  );
+/**
+ * Sesi + profil dari database, atau null bila belum login.
+ * Melempar Error bila server tidak bisa dihubungi.
+ */
+export async function ambilSesi() {
+  const { data, error: eSesi } = await supabase.auth.getSession();
+  if (eSesi) throw eSesi;
+  const session = data.session;
+  if (!session) return null;
+
+  // Query ini sekaligus memvalidasi token di server (token palsu -> 401)
+  const { data: profil, error } = await supabase
+    .from("profiles")
+    .select(KOLOM_PROFIL)
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  if (error) {
+    // Token ditolak server: anggap belum login
+    if (error.code === "PGRST301" || /jwt/i.test(error.message ?? "")) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      return null;
+    }
+    throw error;
+  }
+  if (!profil || !SEMUA.includes(profil.peran)) return null;
+
+  return {
+    id: profil.id,
+    unit_id: profil.unit_id,
+    // unit(nama) null bila masih wajib ganti password (RLS unit menolak)
+    unit_nama: profil.unit?.nama ?? null,
+    nama_lengkap: profil.nama_lengkap,
+    jabatan: profil.jabatan,
+    peran: profil.peran,
+    aktif: profil.aktif,
+    wajib_ganti_password: profil.wajib_ganti_password,
+    email: session.user.email ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------
 // Login / keluar
 // ---------------------------------------------------------------------
-const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Mengembalikan sesi, atau melempar Error dengan pesan aman untuk ditampilkan. */
 export async function masuk(email, password) {
-  await jeda(500); // meniru jeda jaringan
-  const user = USERS.find((u) => u.email === String(email).trim().toLowerCase());
+  const { error } = await supabase.auth.signInWithPassword({
+    email: String(email).trim().toLowerCase(),
+    password: String(password),
+  });
 
-  // Pesan sama untuk email tidak terdaftar & password salah
-  if (!user || password !== PASSWORD_DEMO) {
-    throw new Error("Email atau password salah.");
+  if (error) {
+    if (error.status === 429) throw new Error("Terlalu banyak percobaan masuk. Tunggu beberapa menit, lalu coba lagi.");
+    if (error.name === "AuthRetryableFetchError" || error.status === 0) {
+      throw new Error("Tidak bisa terhubung ke server. Periksa koneksi internet.");
+    }
+    // Pesan sama untuk email tidak terdaftar, password salah, dan akun
+    // yang diblokir: tidak membocorkan email mana yang terdaftar.
+    throw new Error("Email atau password salah, atau akun tidak aktif.");
   }
-  if (!user.aktif) {
-    throw new Error("Akun tidak aktif. Hubungi Operator sekolah.");
+
+  const sesi = await ambilSesi();
+  if (!sesi) {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    throw new Error("Akun belum siap dipakai. Hubungi Operator sekolah.");
   }
-  simpanSesi(user);
-  return ambilSesi();
+  if (!sesi.aktif) {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    throw new Error(PESAN_LOGIN.nonaktif);
+  }
+  return sesi;
 }
 
-export function keluar() {
-  localStorage.removeItem(KUNCI_SESI);
-  location.replace("index.html");
+/** Keluar dari perangkat ini (sesi di server ikut dicabut), lalu ke halaman login. */
+export async function keluar(kodePesan = null) {
+  try {
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    /* tetap lanjut ke halaman login */
+  }
+  location.replace(kodePesan && Object.hasOwn(PESAN_LOGIN, kodePesan) ? `index.html?pesan=${kodePesan}` : "index.html");
 }
 
 // ---------------------------------------------------------------------
@@ -93,14 +133,26 @@ export function keluar() {
 // ---------------------------------------------------------------------
 
 /**
- * Panggil paling awal di setiap halaman yang butuh login.
+ * Panggil paling awal di setiap halaman yang butuh login:
+ *   const sesi = await wajibLogin("arsip");
  * Mengembalikan sesi, atau null bila halaman dialihkan.
  */
-export function wajibLogin(halaman) {
-  const sesi = ambilSesi();
+export async function wajibLogin(halaman) {
+  let sesi;
+  try {
+    sesi = await ambilSesi();
+  } catch (err) {
+    console.error(err);
+    tampilkanGagalMuat();
+    return null;
+  }
 
   if (!sesi) {
     location.replace(`index.html?next=${encodeURIComponent(halaman)}`);
+    return null;
+  }
+  if (!sesi.aktif) {
+    await keluar("nonaktif");
     return null;
   }
   if (sesi.wajib_ganti_password && halaman !== "ganti-password") {
@@ -112,6 +164,12 @@ export function wajibLogin(halaman) {
     location.replace("dashboard.html?ditolak=1");
     return null;
   }
+
+  // Keluar di tab lain / sesi dicabut -> tinggalkan halaman ini
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") location.replace("index.html?pesan=sesi-habis");
+  });
+
   return sesi;
 }
 
@@ -125,6 +183,24 @@ export function tujuanSetelahLogin(next) {
 
 export function bolehBuka(halaman, peran) {
   return HAK_HALAMAN[halaman]?.includes(peran) ?? false;
+}
+
+function tampilkanGagalMuat() {
+  document.body.classList.add("siap");
+  document.body.replaceChildren(
+    el(
+      "main",
+      { class: "halaman-tengah" },
+      el(
+        "div",
+        { class: "kartu kosong-besar" },
+        el("span", { class: "ikon-besar" }, ikon("peringatan", 28)),
+        el("h1", { class: "judul-gagal", text: "Tidak bisa terhubung ke server" }),
+        el("p", { text: "Periksa koneksi internet, lalu muat ulang halaman." }),
+        el("button", { type: "button", class: "tombol tombol-primer", text: "Muat ulang", on: { click: () => location.reload() } }),
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------

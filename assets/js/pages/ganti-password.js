@@ -6,10 +6,10 @@
 // =====================================================================
 
 import { wajibLogin, keluar } from "../auth.js";
-import { ikon, toast } from "../utils.js";
+import { ikon } from "../utils.js";
 import { buatFormGantiPassword } from "../password.js";
 
-const sesi = wajibLogin("ganti-password");
+const sesi = await wajibLogin("ganti-password");
 
 if (sesi) {
   document.body.classList.add("siap");
@@ -22,10 +22,8 @@ if (sesi) {
   document.getElementById("wadah-form").append(
     buatFormGantiPassword({
       sesi,
-      setelahBerhasil: () => {
-        toast("Password berhasil diganti.", "sukses");
-        setTimeout(() => location.replace("dashboard.html"), 600);
-      },
+      // Setelah ganti password, masuk ulang dengan password baru
+      setelahBerhasil: () => keluar("password-diganti"),
     }),
   );
 

@@ -1,13 +1,12 @@
 // =====================================================================
-// layout.js — Sidebar, topbar, dan bar mode demo
+// layout.js — Sidebar dan topbar
 //
 // Menu tampil sesuai peran HANYA untuk kenyamanan. Pengaman sebenarnya
 // tetap RLS di database.
 // =====================================================================
 
 import { el, isi, ikon, inisial, NAMA_PERAN, tampilkanPesanKilat } from "./utils.js";
-import { MODE_DEMO, PERAN, bolehBuka, keluar, simpanSesi } from "./auth.js";
-import { UNIT } from "./data-contoh.js";
+import { bolehBuka, keluar } from "./auth.js";
 
 const MENU = [
   {
@@ -79,10 +78,10 @@ function buatSidebar(sesi, halamanAktif) {
       "div",
       { class: "sidebar-brand" },
       el("span", { class: "logo-kotak" }, ikon("arsip", 20)),
-      el("div", {}, el("strong", { text: "E-Arsip" }), el("small", { text: UNIT.nama })),
+      el("div", {}, el("strong", { text: "E-Arsip" }), el("small", { text: sesi.unit_nama ?? "Arsip Digital" })),
     ),
     nav,
-    el("div", { class: "sidebar-kaki", text: MODE_DEMO ? "Mode demo · data contoh" : "Arsip Digital" }),
+    el("div", { class: "sidebar-kaki", text: "Arsip Digital" }),
   );
 
   // Sidebar HP
@@ -140,7 +139,7 @@ function buatTopbar(sesi, judul) {
         type: "button",
         title: "Keluar",
         "aria-label": "Keluar",
-        on: { click: keluar },
+        on: { click: () => keluar() },
       },
       ikon("keluar"),
     ),
@@ -150,47 +149,6 @@ function buatTopbar(sesi, judul) {
     topbar,
     tombolMenu,
     el("div", { class: "topbar-judul", text: judul }),
-    MODE_DEMO ? barDemo(sesi) : null,
     pengguna,
-  );
-}
-
-// ---------------------------------------------------------------------
-// Bar MODE DEMO: ganti peran & status wajib ganti password.
-// HANYA untuk Tahap 6. Dihapus di Tahap 7 (MODE_DEMO = false).
-// ---------------------------------------------------------------------
-function barDemo(sesi) {
-  const pilihPeran = el(
-    "select",
-    {
-      "aria-label": "Peran contoh",
-      on: {
-        change: (e) => {
-          simpanSesi({ ...sesi, peran: e.target.value });
-          location.reload(); // pengecekan halaman dijalankan ulang
-        },
-      },
-    },
-    PERAN.map((p) => el("option", { value: p, selected: p === sesi.peran, text: NAMA_PERAN[p] })),
-  );
-
-  const centangWajib = el("input", {
-    type: "checkbox",
-    "aria-label": "Wajib ganti password",
-    on: {
-      change: (e) => {
-        simpanSesi({ ...sesi, wajib_ganti_password: e.target.checked });
-        location.reload();
-      },
-    },
-  });
-  centangWajib.checked = !!sesi.wajib_ganti_password;
-
-  return el(
-    "div",
-    { class: "demo-bar", title: "Mode demo: ganti peran untuk mencoba tampilan" },
-    el("span", { class: "demo-judul", text: "Demo" }),
-    el("label", {}, el("span", { class: "sr-only", text: "Peran" }), pilihPeran),
-    el("label", {}, centangWajib, el("span", { class: "demo-label-wajib", text: "Wajib ganti pw" })),
   );
 }

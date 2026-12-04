@@ -1443,55 +1443,6 @@
   display: none;
 }
 
-/* --- Bar mode demo (Tahap 6 saja) --- */
-.demo-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 10px;
-  border: 1px dashed #c4b5fd;
-  border-radius: 10px;
-  background: #f7f4ff;
-  font-size: 12px;
-  color: #5b21b6;
-}
-
-.demo-bar label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.demo-bar select {
-  min-height: 30px;
-  padding: 3px 6px;
-  border: 1px solid #ddd6fe;
-  border-radius: 7px;
-  background: #fff;
-  font-size: 12px;
-}
-
-.demo-bar .demo-judul {
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 11px;
-}
-
-@media (max-width: 1100px) {
-  .demo-bar .demo-judul,
-  .demo-bar .demo-label-wajib {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .demo-bar {
-    padding: 3px 4px;
-  }
-}
-
 /* --- Notifikasi singkat --- */
 .toast-wadah {
   position: fixed;
@@ -1632,44 +1583,6 @@
   font-size: 13px;
   color: var(--teks-2);
   text-align: center;
-}
-
-.demo-akun {
-  width: 100%;
-  max-width: 400px;
-  padding: 14px 16px;
-  border: 1px dashed #c4b5fd;
-  border-radius: var(--radius);
-  background: #f7f4ff;
-  font-size: 13px;
-  color: #4c1d95;
-}
-
-.demo-akun strong {
-  display: block;
-  margin-bottom: 6px;
-}
-
-.demo-akun ul {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-
-.demo-akun button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primer);
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-
-.demo-akun button:hover {
-  text-decoration: underline;
 }
 
 .syarat-password {
@@ -1939,4 +1852,15 @@
     font-size: 15px;
     letter-spacing: 0.02em;
   }
+}
+
+/* Judul di keadaan kosong / gagal muat */
+.judul-gagal {
+  color: var(--teks);
+  font-size: 18px;
+}
+
+#info-login,
+#pesan-login {
+  margin-bottom: 16px;
 }

@@ -2,15 +2,15 @@
 // password.js — Form ganti password sendiri (dipakai halaman
 // ganti-password.html dan Pengaturan)
 //
-// TAHAP 7: kirim ke Edge Function kelola-user, aksi "ganti-password"
-// { password_lama, password_baru }. Password lama diverifikasi di
-// server, dan flag wajib_ganti_password dihapus di server.
-// Password TIDAK pernah disimpan di localStorage / log.
+// Dikirim ke Edge Function kelola-user, aksi "ganti-password"
+// { password_lama, password_baru }. Server memverifikasi password lama,
+// mengganti password, lalu menghapus flag wajib_ganti_password.
+// Flag itu TIDAK bisa diubah dari browser (dijaga trigger
+// lindungi_kolom_profil). Password tidak pernah disimpan di browser.
 // =====================================================================
 
 import { el, isi, ikon, cekPassword, idUnik } from "./utils.js";
-import { simpanSesi } from "./auth.js";
-import { PASSWORD_DEMO } from "./data-contoh.js";
+import { panggilFungsi } from "./supabase.js";
 
 /**
  * @param {{sesi: object, setelahBerhasil: () => void}} opsi
@@ -73,6 +73,7 @@ export function buatFormGantiPassword({ sesi, setelahBerhasil }) {
     e.preventDefault();
     pesan.hidden = true;
 
+    // Validasi awal di browser (aturan sama dengan Edge Function)
     const hasil = cekPassword(baru.input.value);
     if (!lama.input.value) return tampilkanPesan("Password lama wajib diisi.");
     if (!hasil.panjang || !hasil.huruf || !hasil.angka) {
@@ -83,19 +84,23 @@ export function buatFormGantiPassword({ sesi, setelahBerhasil }) {
 
     tombol.disabled = true;
     tombol.textContent = "Menyimpan…";
-    await new Promise((r) => setTimeout(r, 500)); // meniru jeda jaringan
-
-    // --- MODE DEMO: password lama dicocokkan dengan password contoh ---
-    const benar = lama.input.value === PASSWORD_DEMO;
-    tombol.disabled = false;
-    tombol.textContent = "Simpan password baru";
-    if (!benar) {
-      lama.input.value = "";
-      lama.input.focus();
-      return tampilkanPesan("Password lama salah.");
+    try {
+      await panggilFungsi("kelola-user", {
+        aksi: "ganti-password",
+        password_lama: lama.input.value,
+        password_baru: baru.input.value,
+      });
+    } catch (err) {
+      tombol.disabled = false;
+      tombol.textContent = "Simpan password baru";
+      const teks = err instanceof Error ? err.message : "Gagal mengganti password.";
+      if (/password lama/i.test(teks)) {
+        lama.input.value = "";
+        lama.input.focus();
+      }
+      return tampilkanPesan(teks);
     }
 
-    simpanSesi({ ...sesi, wajib_ganti_password: false });
     form.reset();
     for (const li of syarat.children) li.classList.remove("ok");
     setelahBerhasil();

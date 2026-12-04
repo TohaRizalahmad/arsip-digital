@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Masuk · Arsip Digital SMK Al Falah</title>
   <link rel="stylesheet" href="assets/css/style.css">
@@ -49,6 +49,7 @@
         <h1>Masuk</h1>
         <p class="sub">Gunakan akun yang diberikan Operator sekolah.</p>
 
+        <div id="info-login" class="peringatan peringatan-info" role="status" hidden></div>
         <div id="pesan-login" class="peringatan peringatan-bahaya" role="alert" hidden></div>
 
         <label class="bidang">
@@ -69,10 +70,10 @@
         <p class="teks-kecil">Lupa password? Hubungi Operator sekolah untuk reset.</p>
       </form>
 
-      <div id="demo-akun" class="demo-akun" hidden></div>
     </section>
   </main>
 
+  <script src="assets/vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" defer></script>
   <script type="module" src="assets/js/pages/login.js"></script>
 </body>
 </html>

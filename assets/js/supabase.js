@@ -1,12 +1,56 @@
 // =====================================================================
-// supabase.js — Koneksi ke Supabase
+// supabase.js — Koneksi ke Supabase (arsip-dev)
 //
-// TAHAP 6: sengaja KOSONG. Tampilan memakai data contoh
-// (assets/js/data-contoh.js) dan belum tersambung ke Supabase.
+// Library: @supabase/supabase-js 2.120.0, disimpan di repo
+// (assets/vendor/supabase-js-2.120.0.js) dan dimuat lewat <script>
+// biasa SEBELUM modul halaman. Tidak memakai CDN, jadi CSP script-src
+// cukup 'self'.
 //
-// TAHAP 7: isi dengan Supabase JS dari CDN (versi dikunci) + URL proyek
-// + anon key SAJA. JANGAN PERNAH menaruh service_role key di sini atau
-// di file front-end mana pun.
+// HANYA publishable (anon) key yang boleh ada di sini. Key ini memang
+// publik: siapa pun bisa melihatnya di repo. Yang melindungi data adalah
+// RLS (02-rls.sql) dan aturan storage (03-storage.sql).
+// JANGAN PERNAH menaruh secret / service_role key di file front-end.
 // =====================================================================
 
-export const supabase = null;
+const URL_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
+const KUNCI_PUBLIK = "sb_publishable_g8XHroDm64RSrp4AJ7aesg_Q_Q4lGuS";
+
+const lib = globalThis.supabase;
+if (!lib || typeof lib.createClient !== "function") {
+  throw new Error("Library Supabase belum dimuat. Periksa <script src=\"assets/vendor/...\"> di halaman.");
+}
+
+// Bersihkan sisa sesi mode demo Tahap 6 di browser yang pernah mencobanya
+localStorage.removeItem("arsip-demo-sesi");
+
+export const supabase = lib.createClient(URL_SUPABASE, KUNCI_PUBLIK, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false, // tidak memakai magic link / OAuth
+    storageKey: "arsip-sesi",
+  },
+});
+
+/**
+ * Panggil Edge Function. Mengembalikan data JSON, atau melempar Error
+ * yang pesannya aman ditampilkan (berasal dari GagalAman di server).
+ * Token login dikirim otomatis oleh supabase-js di header Authorization.
+ */
+export async function panggilFungsi(nama, body) {
+  const { data, error } = await supabase.functions.invoke(nama, { body });
+  if (!error) return data;
+
+  let pesan = "Terjadi kesalahan. Coba lagi.";
+  if (error.name === "FunctionsHttpError" && error.context) {
+    try {
+      const isi = await error.context.json();
+      if (typeof isi?.error === "string" && isi.error.length <= 200) pesan = isi.error;
+    } catch {
+      /* body bukan JSON: pakai pesan umum */
+    }
+  } else if (error.name === "FunctionsFetchError" || error.name === "FunctionsRelayError") {
+    pesan = "Tidak bisa terhubung ke server. Periksa koneksi internet.";
+  }
+  throw new Error(pesan);
+}

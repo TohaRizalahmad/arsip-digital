@@ -4,7 +4,7 @@ Baca `docs/rancangan.md` sebelum mengerjakan apa pun. Dokumen itu adalah acuan u
 
 ## Tentang proyek
 - Web arsip digital untuk SMK Al Falah Rumbia; nanti juga SMP dan Yayasan (database multi-unit, kolom `unit_id`).
-- Front-end: HTML + CSS + JavaScript biasa, TANPA framework dan TANPA build step. Supabase JS dimuat lewat CDN (ES module).
+- Front-end: HTML + CSS + JavaScript biasa, TANPA framework dan TANPA build step. Supabase JS 2.120.0 disimpan di repo (`assets/vendor/`, file UMD dari registry npm, hash dicek) dan dimuat dengan `<script>` biasa sebelum modul halaman; tidak memakai CDN supaya CSP `script-src` cukup `'self'`. CSP `connect-src` hanya `'self'` + domain proyek Supabase.
 - Backend: Supabase (Auth, PostgreSQL, Storage). Hosting: GitHub Pages (repo public).
 - Pemilik proyek: Toha (front-end developer). Gunakan Bahasa Indonesia dalam penjelasan dan komentar kode.
 
