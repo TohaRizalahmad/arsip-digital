@@ -13,6 +13,9 @@ data-asli/
 *.sql.backup
 backup/
 
+# Konfigurasi lokal Claude Code (server pratinjau, dll.)
+.claude/
+
 # File sistem & editor
 .DS_Store
 Thumbs.db

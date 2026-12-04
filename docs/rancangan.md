@@ -167,6 +167,15 @@ Rancangan ini menyelesaikan Tahap 1; keamanan database (Tahap 4–5) dikerjakan 
 - [ ] Tahap 9 — Uji tiap peran, uji "coba bobol", tampilan HP
 - [ ] Tahap 10 — GitHub Pages, URL di Supabase Auth, akun asli, pelatihan staf, jadwal backup
 
+**Catatan untuk Tahap 7–8** (dicatat saat Tahap 6)
+
+- **Edge Function khusus unduh** (`unduh-arsip`): front-end tidak membuat signed URL sendiri. Function memeriksa hak user lewat RLS (query arsip memakai JWT user), membuat signed URL berumur pendek (±60 detik) dengan service_role, lalu mencatat aksi `unduh` di Log dengan pelaku yang benar. Setelah itu, hak `select` file di storage untuk `authenticated` bisa diperketat agar link tidak bisa dibuat langsung dari browser.
+- **Pembersihan file sisa upload (Operator)**: daftar file di bucket `arsip` unit sendiri yang tidak dipakai arsip mana pun (status `kosong`), lebih tua dari 24 jam, dengan tombol hapus. Policy hapus untuk Operator sudah ada di `03-storage.sql`.
+- **Log aksi Kelola User**: perubahan lewat Edge Function berjalan sebagai service_role, jadi pelakunya dicatat oleh Edge Function itu sendiri (bukan trigger biasa).
+- **Kuota penyimpanan di Dashboard**: Staf tidak bisa menjumlah ukuran file Rahasia lewat RLS, jadi angka kuota diambil dari fungsi/view khusus yang hanya mengembalikan total.
+- **Mode demo dihapus**: `MODE_DEMO = false`, bar pengganti peran di topbar dibuang, `data-contoh.js` tidak dipakai lagi; peran dibaca dari tabel `profiles` setiap halaman dimuat.
+- **CSP**: tambahkan domain proyek Supabase ke `connect-src` (dan CDN Supabase JS ke `script-src`, versi dikunci) di meta tag setiap halaman.
+
 **Catatan ke depan**
 
 - Kategori tambahan dibahas lagi setelah web mulai dipakai.

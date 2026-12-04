@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Dashboard · Arsip Digital</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1 id="sapaan">Selamat datang</h1>
+          <p id="tanggal-hari-ini"></p>
+        </div>
+        <a href="arsip-form.html" class="tombol tombol-primer" id="tombol-tambah">Tambah Arsip</a>
+      </div>
+
+      <div id="pesan-ditolak" class="peringatan peringatan-kuning" role="alert" hidden>
+        Anda tidak punya akses ke halaman yang dituju, jadi dialihkan ke Dashboard.
+      </div>
+
+      <section class="grid-statistik" id="statistik" aria-label="Ringkasan"></section>
+
+      <div class="grid-dua">
+        <section class="kartu" aria-labelledby="judul-kategori">
+          <div class="kartu-kepala">
+            <h2 id="judul-kategori">Arsip per kategori</h2>
+          </div>
+          <ul class="daftar-batang" id="daftar-kategori"></ul>
+        </section>
+
+        <section class="kartu" aria-labelledby="judul-terbaru">
+          <div class="kartu-kepala">
+            <h2 id="judul-terbaru">Arsip terbaru</h2>
+            <a href="arsip.html">Lihat semua</a>
+          </div>
+          <div class="tabel-wadah">
+            <table class="tabel tabel-responsif">
+              <thead>
+                <tr>
+                  <th scope="col">Judul</th>
+                  <th scope="col">Kategori</th>
+                  <th scope="col">Tanggal</th>
+                  <th scope="col">Sifat</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-terbaru"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script type="module" src="assets/js/pages/dashboard.js"></script>
+</body>
+</html>

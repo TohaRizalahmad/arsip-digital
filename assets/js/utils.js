@@ -1,0 +1,192 @@
+// =====================================================================
+// utils.js — Helper bersama
+//
+// ATURAN KEAMANAN: data dari database/user SELALU ditampilkan lewat
+// el() / textContent. JANGAN memakai innerHTML untuk data (cegah XSS).
+// =====================================================================
+
+const POLA_URL_BERBAHAYA = /^\s*(javascript|data|vbscript):/i;
+
+/**
+ * Membuat elemen DOM dengan aman.
+ *   el('a', { class: 'x', href: 'arsip.html', text: judul })
+ *   el('button', { on: { click: fn } }, ikon('tambah'), 'Tambah')
+ * Anak berupa string selalu jadi teks biasa (bukan HTML).
+ */
+export function el(tag, props = {}, ...anak) {
+  const node = document.createElement(tag);
+
+  for (const [kunci, nilai] of Object.entries(props)) {
+    if (nilai === null || nilai === undefined || nilai === false) continue;
+
+    if (kunci === "class") {
+      node.className = nilai;
+    } else if (kunci === "text") {
+      node.textContent = String(nilai);
+    } else if (kunci === "on") {
+      for (const [ev, fn] of Object.entries(nilai)) node.addEventListener(ev, fn);
+    } else if (kunci === "dataset") {
+      Object.assign(node.dataset, nilai);
+    } else if (/^on/i.test(kunci)) {
+      throw new Error("Pakai props.on untuk event, bukan atribut on*");
+    } else if ((kunci === "href" || kunci === "src") && POLA_URL_BERBAHAYA.test(String(nilai))) {
+      throw new Error("URL tidak diizinkan");
+    } else {
+      node.setAttribute(kunci, nilai === true ? "" : String(nilai));
+    }
+  }
+
+  for (const a of anak.flat(Infinity)) {
+    if (a === null || a === undefined || a === false) continue;
+    node.append(a instanceof Node ? a : String(a));
+  }
+  return node;
+}
+
+/** Hapus semua isi node. */
+export function kosongkan(node) {
+  node.replaceChildren();
+  return node;
+}
+
+// ---------------------------------------------------------------------
+// Ikon SVG (garis, 24x24). Data path statis buatan sendiri.
+// ---------------------------------------------------------------------
+const IKON = {
+  dashboard: ["M3 3h7v9H3z", "M14 3h7v5h-7z", "M14 12h7v9h-7z", "M3 16h7v5H3z"],
+  arsip: ["M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+  tambah: ["M12 5v14", "M5 12h14"],
+  laporan: ["M4 20V11", "M10 20V5", "M16 20v-6", "M21 20H3"],
+  log: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M12 7v5l3 2"],
+  users: [
+    "M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1",
+    "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
+    "M22 20v-1a4 4 0 0 0-3-3.87",
+    "M16 3.13a4 4 0 0 1 0 7.75",
+  ],
+  sampah: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"],
+  pengaturan: ["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M1 14h6", "M9 8h6", "M17 16h6"],
+  keluar: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  menu: ["M3 6h18", "M3 12h18", "M3 18h18"],
+  tutup: ["M18 6 6 18", "M6 6l12 12"],
+  kunci: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
+  file: ["M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z", "M14 3v6h6"],
+  rahasia: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+  mata: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
+  "mata-tutup": [
+    "M17.94 17.94A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5.06-5.94",
+    "M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19",
+    "M14.12 14.12a3 3 0 1 1-4.24-4.24",
+    "M1 1l22 22",
+  ],
+  kuota: [
+    "M21 5c0 1.66-4 3-9 3S3 6.66 3 5s4-3 9-3 9 1.34 9 3z",
+    "M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5",
+    "M3 12c0 1.66 4 3 9 3s9-1.34 9-3",
+  ],
+  kalender: ["M3 5h18v16H3z", "M16 3v4", "M8 3v4", "M3 10h18"],
+  kategori: ["M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z"],
+  info: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M12 16v-4", "M12 8h.01"],
+  peringatan: ["M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z", "M12 9v4", "M12 17h.01"],
+  cari: ["M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z", "M21 21l-4.35-4.35"],
+  unduh: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+};
+
+/** Ikon SVG sebagai elemen DOM. */
+export function ikon(nama, ukuran = 20) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", ukuran);
+  svg.setAttribute("height", ukuran);
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of IKON[nama] ?? IKON.info) {
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+// ---------------------------------------------------------------------
+// Format
+// ---------------------------------------------------------------------
+export const NAMA_PERAN = {
+  operator: "Operator",
+  kepsek: "Kepala Sekolah",
+  staf: "Staf",
+};
+
+const fmtTanggal = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
+const fmtTanggalPanjang = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const fmtAngka = new Intl.NumberFormat("id-ID");
+
+export function formatTanggal(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : fmtTanggal.format(d);
+}
+
+export function formatTanggalPanjang(d = new Date()) {
+  return fmtTanggalPanjang.format(d);
+}
+
+export function formatAngka(n) {
+  return fmtAngka.format(n);
+}
+
+export function formatUkuran(byte) {
+  if (!Number.isFinite(byte) || byte <= 0) return "0 B";
+  const satuan = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let n = byte;
+  while (n >= 1024 && i < satuan.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n.toLocaleString("id-ID", { maximumFractionDigits: i === 0 ? 0 : 1 })} ${satuan[i]}`;
+}
+
+export function inisial(nama) {
+  return (
+    String(nama ?? "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((k) => k[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
+}
+
+// ---------------------------------------------------------------------
+// Notifikasi singkat
+// ---------------------------------------------------------------------
+export function toast(pesan, jenis = "") {
+  let wadah = document.querySelector(".toast-wadah");
+  if (!wadah) {
+    wadah = el("div", { class: "toast-wadah", role: "status", "aria-live": "polite" });
+    document.body.append(wadah);
+  }
+  const t = el("div", { class: `toast ${jenis}`, text: pesan });
+  wadah.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+/** Validasi password baru — sama dengan aturan di Edge Function kelola-user. */
+export function cekPassword(pw) {
+  return {
+    panjang: pw.length >= 10 && new TextEncoder().encode(pw).length <= 72,
+    huruf: /[A-Za-z]/.test(pw),
+    angka: /[0-9]/.test(pw),
+  };
+}

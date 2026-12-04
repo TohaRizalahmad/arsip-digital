@@ -1,0 +1,426 @@
+/* =====================================================================
+   style.css — Dasar & tata letak (sidebar gelap, tema biru-ungu)
+   ===================================================================== */
+
+:root {
+  /* Warna utama */
+  --primer: #4f46e5;
+  --primer-tua: #4338ca;
+  --ungu: #7c3aed;
+  --gradien: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --primer-muda: #eef0ff;
+
+  /* Sidebar */
+  --sidebar: #17143b;
+  --sidebar-2: #211c52;
+  --sidebar-teks: #b9b6e0;
+  --sidebar-judul: #7e7aae;
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+
+  /* Netral */
+  --latar: #f4f5fb;
+  --kartu: #ffffff;
+  --teks: #1e1f36;
+  --teks-2: #646683;
+  --teks-3: #9496ad;
+  --garis: #e6e7f1;
+
+  /* Status */
+  --sukses: #059669;
+  --sukses-muda: #e7f7f1;
+  --peringatan: #b45309;
+  --peringatan-muda: #fff5e6;
+  --bahaya: #dc2626;
+  --bahaya-muda: #fdecec;
+  --info: #2563eb;
+  --info-muda: #eaf1ff;
+
+  --radius: 12px;
+  --radius-kecil: 8px;
+  --bayang: 0 1px 2px rgba(23, 20, 59, 0.04), 0 2px 8px rgba(23, 20, 59, 0.06);
+  --bayang-besar: 0 12px 32px rgba(23, 20, 59, 0.16);
+  --lebar-sidebar: 260px;
+  --lebar-konten: 1440px;
+  --tinggi-topbar: 64px;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--teks);
+  background: var(--latar);
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--primer);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+img,
+svg {
+  display: block;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(79, 70, 229, 0.45);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* =====================================================================
+   Tata letak aplikasi
+   ===================================================================== */
+
+/* Sembunyikan isi sampai pengecekan login selesai (cegah "kedipan") */
+body.app:not(.siap) .utama,
+body.app:not(.siap) .sidebar,
+body.app:not(.siap) .halaman-tengah {
+  visibility: hidden;
+}
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  width: var(--lebar-sidebar);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--sidebar) 0%, var(--sidebar-2) 100%);
+  color: var(--sidebar-teks);
+  transition: transform 0.25s ease;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--tinggi-topbar);
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.logo-kotak {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--gradien);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
+}
+
+.sidebar-brand strong {
+  display: block;
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-brand small {
+  display: block;
+  font-size: 12px;
+  color: var(--sidebar-judul);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 12px 20px;
+}
+
+.nav-grup {
+  margin: 18px 12px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sidebar-judul);
+}
+
+.nav-grup:first-child {
+  margin-top: 6px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 2px 0;
+  border-radius: 10px;
+  color: var(--sidebar-teks);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-link:hover {
+  background: var(--sidebar-hover);
+  color: #fff;
+  text-decoration: none;
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--gradien);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
+}
+
+.nav-link svg {
+  flex: none;
+  opacity: 0.9;
+}
+
+.sidebar-kaki {
+  padding: 14px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+  color: var(--sidebar-judul);
+}
+
+.sidebar-overlay {
+  display: none;
+}
+
+.utama {
+  min-height: 100vh;
+  margin-left: var(--lebar-sidebar);
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Topbar --- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--tinggi-topbar);
+  padding: 0 28px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--garis);
+}
+
+.topbar-judul {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tombol-menu {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--garis);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pengguna {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--gradien);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pengguna-info {
+  line-height: 1.2;
+}
+
+.pengguna-info strong {
+  display: block;
+  font-size: 14px;
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pengguna-info span {
+  font-size: 12px;
+  color: var(--teks-2);
+}
+
+/* --- Konten --- */
+/* Konten di tengah area kanan, lebar maksimal supaya baris teks & tabel
+   tidak terlalu panjang di monitor lebar */
+.konten {
+  flex: 1;
+  width: 100%;
+  max-width: var(--lebar-konten);
+  margin-inline: auto;
+  padding: 28px;
+}
+
+.kepala-halaman {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kepala-halaman h1 {
+  font-size: 24px;
+}
+
+.kepala-halaman p {
+  margin-top: 4px;
+  color: var(--teks-2);
+}
+
+.kaki-halaman {
+  width: 100%;
+  max-width: var(--lebar-konten);
+  margin-inline: auto;
+  padding: 18px 28px;
+  font-size: 12px;
+  color: var(--teks-3);
+}
+
+/* =====================================================================
+   Responsif
+   ===================================================================== */
+@media (max-width: 960px) {
+  .sidebar {
+    transform: translateX(-100%);
+    box-shadow: var(--bayang-besar);
+  }
+
+  body.sidebar-terbuka .sidebar {
+    transform: translateX(0);
+  }
+
+  body.sidebar-terbuka .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(15, 13, 40, 0.5);
+  }
+
+  body.sidebar-terbuka {
+    overflow: hidden;
+  }
+
+  .utama {
+    margin-left: 0;
+  }
+
+  .tombol-menu {
+    display: grid;
+  }
+
+  .topbar {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .konten {
+    padding: 20px 16px;
+  }
+
+  .kaki-halaman {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .pengguna-info {
+    display: none;
+  }
+
+  .kepala-halaman h1 {
+    font-size: 20px;
+  }
+
+  /* Judul halaman sudah ada di <h1> konten */
+  .topbar-judul {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
