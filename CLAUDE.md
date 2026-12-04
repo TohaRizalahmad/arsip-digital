@@ -27,6 +27,11 @@ Baca `docs/rancangan.md` sebelum mengerjakan apa pun. Dokumen itu adalah acuan u
 - Log aktivitas diisi trigger database, bukan dari front-end.
 - Jangan pernah commit data asli, password, file `.env`, atau backup database. Gunakan data contoh.
 
+## Konektor Supabase (MCP)
+- Konektor Supabase hanya boleh dipakai untuk proyek **arsip-dev** (ref `gcwvdifeulpnsblxpbcs`). Jangan pernah menjalankan perintah ke proyek lain, termasuk arsip-prod nanti.
+- Sebelum menjalankan SQL atau deploy Edge Function, tunjukkan dulu ringkasan isinya dan potensi risikonya, lalu tunggu persetujuan Toha.
+- Jangan pernah menampilkan, menyalin, atau menulis secret key / service_role key ke file atau chat.
+
 ## Konvensi kode
 - Nama file huruf kecil dengan tanda hubung (`arsip-form.html`).
 - Kode bersama di `assets/js/` (supabase.js, auth.js, layout.js, utils.js, data.js, password.js); logika per halaman di `assets/js/pages/`.

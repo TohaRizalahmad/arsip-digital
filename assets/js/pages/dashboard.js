@@ -1,22 +1,25 @@
 // =====================================================================
-// Halaman Dashboard
-// TAHAP 6: angka dihitung dari data contoh. TAHAP 7: dari Supabase
-// (jumlah arsip lewat query ber-RLS, kuota lewat fungsi/view khusus).
+// Halaman Dashboard (semua peran)
+//   * Jumlah & daftar arsip dari query ber-RLS: tiap peran hanya
+//     menghitung arsip yang boleh ia lihat (Staf tanpa Rahasia, Tempat
+//     Sampah tidak dihitung).
+//   * Kuota dari fungsi ringkasan_penyimpanan() (08-dashboard.sql) yang
+//     hanya mengembalikan total unit, tanpa rincian arsip.
 // =====================================================================
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { KUOTA_STORAGE, ambilKategori, ambilRingkasanPenyimpanan, ambilSemua, petaKategori, pesanGalat } from "../data.js";
 import { el, ikon, kartuStatistik, formatAngka, formatTanggal, formatTanggalPanjang, formatUkuran } from "../utils.js";
-import { ARSIP, KATEGORI, KUOTA_STORAGE, arsipTerlihat, cariKategori, kategoriUtama } from "../data-contoh.js";
-
-const sesi = wajibLogin("dashboard");
+const sesi = await wajibLogin("dashboard");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "dashboard", judul: "Dashboard" });
   tampilkan(sesi);
 }
 
-function tampilkan(sesi) {
+async function tampilkan(sesi) {
   const namaDepan = sesi.nama_lengkap.split(" ")[0];
   document.getElementById("sapaan").textContent = `Selamat datang, ${namaDepan}`;
   document.getElementById("tanggal-hari-ini").textContent = formatTanggalPanjang();
@@ -27,9 +30,47 @@ function tampilkan(sesi) {
     history.replaceState(null, "", "dashboard.html");
   }
 
-  // Hanya arsip yang boleh dilihat peran ini, dan bukan di Tempat Sampah
-  const arsip = arsipTerlihat(sesi.peran).filter((a) => a.dihapus_pada === null);
   const tahunIni = new Date().getFullYear();
+  const statistik = document.getElementById("statistik");
+  const daftarKategori = document.getElementById("daftar-kategori");
+  const tbody = document.getElementById("tabel-terbaru");
+  daftarKategori.replaceChildren(el("li", { class: "kosong", text: "Memuat…" }));
+  tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: "Memuat…" })));
+
+  // Kuota dimuat terpisah: bila fungsinya belum dibuat, bagian lain tetap tampil
+  const kuota = ambilRingkasanPenyimpanan().catch((err) => {
+    console.error(err);
+    return null;
+  });
+
+  // Hanya arsip yang boleh dilihat peran ini (RLS), dan bukan di Tempat Sampah
+  let arsip;
+  let daftarKat;
+  let terbaru;
+  try {
+    [arsip, daftarKat, terbaru] = await Promise.all([
+      ambilSemua(() => supabase.from("arsip").select("id, kategori_id, tahun, rahasia").is("dihapus_pada", null).order("id")),
+      ambilKategori(),
+      supabase
+        .from("arsip")
+        .select("id, judul, nomor_arsip, kategori_id, tanggal_dokumen, rahasia")
+        .is("dihapus_pada", null)
+        .order("dibuat_pada", { ascending: false })
+        .limit(6)
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return data;
+        }),
+    ]);
+  } catch (err) {
+    const pesan = pesanGalat(err, "Gagal memuat ringkasan arsip.");
+    statistik.replaceChildren(el("div", { class: "peringatan peringatan-bahaya", role: "alert" }, ikon("peringatan", 18), el("span", { text: pesan })));
+    daftarKategori.replaceChildren();
+    tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: pesan })));
+    return;
+  }
+  const kat = petaKategori(daftarKat);
+  const kategoriUtama = (id) => kat.utama(id);
 
   // --- Kartu statistik ---
   const kartu = [
@@ -46,7 +87,7 @@ function tampilkan(sesi) {
           ikon: "kategori",
           warna: "hijau",
           label: "Kategori aktif",
-          angka: formatAngka(KATEGORI.filter((k) => k.induk_id === null && k.aktif).length),
+          angka: formatAngka(daftarKat.filter((k) => k.induk_id === null && k.aktif).length),
           ket: "Kategori utama",
         }
       : {
@@ -58,8 +99,9 @@ function tampilkan(sesi) {
         },
   ];
 
-  const statistik = document.getElementById("statistik");
-  statistik.replaceChildren(...kartu.map(kartuStatistik), kartuKuota());
+  const wadahKuota = el("div", { class: "kartu statistik" });
+  statistik.replaceChildren(...kartu.map(kartuStatistik), wadahKuota);
+  kuota.then((hasil) => wadahKuota.replaceWith(kartuKuota(hasil)));
 
   // --- Per kategori utama ---
   const hitung = new Map();
@@ -67,12 +109,14 @@ function tampilkan(sesi) {
     const k = kategoriUtama(a.kategori_id);
     if (k) hitung.set(k.id, (hitung.get(k.id) ?? 0) + 1);
   }
-  const urut = KATEGORI.filter((k) => k.induk_id === null)
+  // Kategori nonaktif hanya tampil bila masih punya arsip
+  const urut = daftarKat
+    .filter((k) => k.induk_id === null && (k.aktif || hitung.has(k.id)))
     .map((k) => ({ nama: k.nama, jumlah: hitung.get(k.id) ?? 0 }))
-    .sort((a, b) => b.jumlah - a.jumlah);
+    .sort((a, b) => b.jumlah - a.jumlah || a.nama.localeCompare(b.nama, "id"));
   const maks = Math.max(1, ...urut.map((k) => k.jumlah));
 
-  document.getElementById("daftar-kategori").replaceChildren(
+  daftarKategori.replaceChildren(
     ...urut.map((k) => {
       const isi = el("div", { class: "batang-isi" });
       isi.style.width = `${(k.jumlah / maks) * 100}%`;
@@ -85,20 +129,23 @@ function tampilkan(sesi) {
     }),
   );
 
+  if (!urut.length) daftarKategori.replaceChildren(el("li", { class: "kosong", text: "Belum ada kategori." }));
+
   // --- Arsip terbaru ---
-  const terbaru = [...arsip].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)).slice(0, 6);
-  const tbody = document.getElementById("tabel-terbaru");
   if (terbaru.length === 0) {
     tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: "Belum ada arsip." })));
   } else {
-    tbody.replaceChildren(...terbaru.map(barisArsip));
+    tbody.replaceChildren(...terbaru.map((a) => barisArsip(a, kat)));
   }
 }
 
-function kartuKuota() {
+function kartuKuota(ringkasan) {
   // Kuota dihitung dari SEMUA file unit (termasuk Rahasia & Tempat Sampah),
-  // karena semuanya memakai ruang Storage.
-  const terpakai = ARSIP.reduce((n, a) => n + (a.file_ukuran ?? 0), 0);
+  // karena semuanya memakai ruang Storage. Angka dari fungsi database.
+  if (!ringkasan) {
+    return kartuStatistik({ ikon: "kuota", warna: "hijau", label: "Kuota penyimpanan", angka: "—", ket: "Belum bisa dihitung" });
+  }
+  const terpakai = ringkasan.totalByte;
   const persen = Math.min(100, (terpakai / KUOTA_STORAGE) * 100);
 
   const isi = el("div", { class: `batang-isi${persen >= 80 ? " waspada" : ""}` });
@@ -127,15 +174,15 @@ function kartuKuota() {
       ),
       el("div", {
         class: "statistik-ket",
-        text: `${formatUkuran(terpakai)} dari ${formatUkuran(KUOTA_STORAGE)} · sisa ${formatUkuran(KUOTA_STORAGE - terpakai)}`,
+        text: `${formatUkuran(terpakai)} dari ${formatUkuran(KUOTA_STORAGE)} · sisa ${formatUkuran(Math.max(0, KUOTA_STORAGE - terpakai))}`,
       }),
     ),
   );
 }
 
-function barisArsip(a) {
-  const kategori = cariKategori(a.kategori_id);
-  const utama = kategoriUtama(a.kategori_id);
+function barisArsip(a, kat) {
+  const kategori = kat.cari(a.kategori_id);
+  const utama = kat.utama(a.kategori_id);
   return el(
     "tr",
     {},

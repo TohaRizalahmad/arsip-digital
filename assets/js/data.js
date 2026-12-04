@@ -18,6 +18,75 @@ export const NAMA_TIPE = {
 };
 
 // ---------------------------------------------------------------------
+// Teks aksi log_aktivitas (dipakai Riwayat di Detail, Log, Dashboard)
+//   * aksi "unduh" dibedakan lewat detail.mode ("pratinjau" | "unduh")
+//   * baris tabel "profiles" dicatat Edge Function kelola-user, jenis
+//     perubahannya ada di detail.aksi_user
+// ---------------------------------------------------------------------
+const KALIMAT_AKSI = {
+  tambah: "menambahkan arsip",
+  ubah: "mengubah data arsip",
+  hapus: "memindahkan ke Tempat Sampah",
+  pulihkan: "memulihkan arsip",
+  unduh: "mengunduh file",
+  login: "masuk ke aplikasi",
+};
+const LABEL_AKSI = {
+  tambah: "Tambah",
+  ubah: "Ubah",
+  hapus: "Hapus",
+  pulihkan: "Pulihkan",
+  unduh: "Unduh",
+  login: "Login",
+};
+const AKSI_USER = {
+  buat: { kalimat: "menambahkan user", label: "Tambah user" },
+  ubah: { kalimat: "mengubah data user", label: "Ubah user" },
+  nonaktifkan: { kalimat: "menonaktifkan user", label: "Nonaktifkan" },
+  aktifkan: { kalimat: "mengaktifkan kembali user", label: "Aktifkan" },
+  "reset-password": { kalimat: "mereset password user", label: "Reset password" },
+};
+
+/** Pilihan filter aksi di halaman Log: nilai → label. "pratinjau" bukan aksi database. */
+export const PILIHAN_AKSI = {
+  tambah: "Tambah",
+  ubah: "Ubah",
+  hapus: "Hapus",
+  pulihkan: "Pulihkan",
+  pratinjau: "Pratinjau",
+  unduh: "Unduh",
+  login: "Login",
+};
+
+/** true bila baris log "unduh" sebenarnya pratinjau (detail.mode dari Edge Function `unduh`). */
+function adalahPratinjau(log) {
+  return log?.aksi === "unduh" && log?.detail?.mode === "pratinjau";
+}
+
+function aksiUser(log) {
+  if (log?.tabel !== "profiles") return null;
+  const k = log?.detail?.aksi_user;
+  return typeof k === "string" && Object.hasOwn(AKSI_USER, k) ? AKSI_USER[k] : null;
+}
+
+/** Kalimat untuk linimasa, mis. "melihat pratinjau file". Butuh kolom `aksi`, `tabel` & `detail`. */
+export function kalimatAksi(log) {
+  if (adalahPratinjau(log)) return "melihat pratinjau file";
+  const u = aksiUser(log);
+  if (u) return u.kalimat;
+  if (log?.tabel === "profiles") return log.aksi === "tambah" ? "menambahkan user" : "mengubah data user";
+  return Object.hasOwn(KALIMAT_AKSI, log?.aksi) ? KALIMAT_AKSI[log.aksi] : String(log?.aksi ?? "");
+}
+
+/** Label pendek untuk tabel/lencana, mis. "Pratinjau" atau "Unduh". */
+export function labelAksi(log) {
+  if (adalahPratinjau(log)) return "Pratinjau";
+  const u = aksiUser(log);
+  if (u) return u.label;
+  return Object.hasOwn(LABEL_AKSI, log?.aksi) ? LABEL_AKSI[log.aksi] : String(log?.aksi ?? "");
+}
+
+// ---------------------------------------------------------------------
 // Kategori & lokasi
 // ---------------------------------------------------------------------
 
@@ -72,6 +141,54 @@ export async function ambilLokasi() {
 export function labelLokasi(l) {
   if (!l) return "—";
   return [l.lemari, l.rak, l.box].filter(Boolean).join(" · ");
+}
+
+/** Profil rekan satu unit (RLS profiles_select), untuk nama pelaku di Log/Dashboard. */
+export async function ambilProfilUnit() {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, nama_lengkap, peran, aktif")
+    .order("nama_lengkap");
+  if (error) throw error;
+  return data ?? [];
+}
+
+// ---------------------------------------------------------------------
+// Ambil banyak baris & ringkasan penyimpanan
+// ---------------------------------------------------------------------
+const PER_AMBIL = 1000; // batas baris per permintaan PostgREST
+
+/**
+ * Ambil semua baris sebuah query, bertahap per 1000.
+ * `buatQuery()` harus membuat query BARU tiap kali dan sudah berurutan
+ * stabil (mis. .order("id")), supaya tidak ada baris dobel/terlewat.
+ */
+export async function ambilSemua(buatQuery) {
+  const hasil = [];
+  for (let awal = 0; ; awal += PER_AMBIL) {
+    const { data, error } = await buatQuery().range(awal, awal + PER_AMBIL - 1);
+    if (error) throw error;
+    hasil.push(...data);
+    if (data.length < PER_AMBIL) return hasil;
+  }
+}
+
+// Kuota Storage paket Free Supabase (satu proyek). Ubah bila paket naik.
+export const KUOTA_STORAGE = 1024 * 1024 * 1024;
+
+/**
+ * Total file & byte arsip unit sendiri dari fungsi database
+ * ringkasan_penyimpanan() (08-dashboard.sql). Hanya angka total, aman
+ * untuk semua peran. Melempar error bila fungsi belum dibuat.
+ */
+export async function ambilRingkasanPenyimpanan() {
+  const { data, error } = await supabase.rpc("ringkasan_penyimpanan");
+  if (error) throw error;
+  const baris = Array.isArray(data) ? data[0] : data;
+  return {
+    jumlahFile: Number(baris?.jumlah_file ?? 0),
+    totalByte: Number(baris?.total_byte ?? 0),
+  };
 }
 
 // ---------------------------------------------------------------------

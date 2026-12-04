@@ -15,18 +15,24 @@
 //     aktifkan        { id }
 //     reset-password  { id }
 //
+// Setiap aksi Operator dicatat ke log_aktivitas (tabel "profiles",
+// pelaku = Operator dari token). Password TIDAK pernah ikut dicatat.
+//
 // Secret yang perlu diset (selain env bawaan Supabase):
 //   ALLOWED_ORIGINS  daftar origin dipisah koma, contoh:
-//                    http://127.0.0.1:5500,http://localhost:5500
+//                    http://localhost:5500,http://127.0.0.1:5500
 //
-// Deploy dengan verifikasi JWT AKTIF (jangan pakai --no-verify-jwt).
+// Kunci: SUPABASE_SECRET_KEYS / SUPABASE_PUBLISHABLE_KEYS (format baru),
+// fallback ke SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY (lama).
+// Token user diverifikasi di dalam fungsi (SUPABASE_JWKS + Supabase
+// Auth), jadi tetap aman walaupun "Verify JWT" di gateway dimatikan.
+// Lihat docs/deploy-edge-function.md.
 // =====================================================================
 
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
+import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "npm:jose@5";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
   .split(",")
   .map((s) => s.trim())
@@ -56,11 +62,104 @@ class GagalAman extends Error {
 }
 
 // ---------------------------------------------------------------------
+// Kunci API: format baru (JSON dictionary) dengan fallback ke kunci lama
+// ---------------------------------------------------------------------
+/**
+ * SUPABASE_SECRET_KEYS / SUPABASE_PUBLISHABLE_KEYS berisi JSON dictionary
+ * { "<nama kunci>": "<kunci>" }. Dipakai kunci bernama "default", atau
+ * kunci pertama bila "default" tidak ada. Bila env baru kosong atau
+ * formatnya tidak dikenali, dipakai env lama (SUPABASE_SERVICE_ROLE_KEY /
+ * SUPABASE_ANON_KEY). Nilai kunci TIDAK pernah ditulis ke log.
+ */
+function ambilKunci(namaBaru: string, awalan: string, namaLama: string): string {
+  const mentah = Deno.env.get(namaBaru)?.trim();
+  if (mentah) {
+    try {
+      const d = JSON.parse(mentah);
+      if (d && typeof d === "object" && !Array.isArray(d)) {
+        const isi = typeof d.default === "string"
+          ? d.default
+          : Object.values(d).find((v): v is string => typeof v === "string");
+        if (typeof isi === "string" && isi.startsWith(awalan)) return isi;
+      }
+    } catch {
+      /* bukan JSON: jatuh ke kunci lama */
+    }
+    console.warn(`${namaBaru} ada tetapi formatnya tidak dikenali; memakai ${namaLama}`);
+  }
+  return Deno.env.get(namaLama) ?? "";
+}
+
+const KUNCI_RAHASIA = ambilKunci("SUPABASE_SECRET_KEYS", "sb_secret_", "SUPABASE_SERVICE_ROLE_KEY");
+const KUNCI_PUBLIK = ambilKunci("SUPABASE_PUBLISHABLE_KEYS", "sb_publishable_", "SUPABASE_ANON_KEY");
+
+// JWKS (kunci publik JWT Signing Keys) untuk verifikasi token secara lokal
+const JWKS = (() => {
+  const mentah = Deno.env.get("SUPABASE_JWKS")?.trim();
+  if (!mentah) return null;
+  try {
+    const d = JSON.parse(mentah);
+    const set = Array.isArray(d) ? { keys: d } : d;
+    if (!Array.isArray(set?.keys) || set.keys.length === 0) return null;
+    return createLocalJWKSet(set);
+  } catch {
+    console.warn("SUPABASE_JWKS tidak valid; verifikasi lokal dilewati");
+    return null;
+  }
+})();
+
+const PESAN_SESI = "Sesi tidak valid, silakan login ulang";
+
+/**
+ * Verifikasi token login user, dua lapis:
+ *   1. Token bertanda tangan JWT Signing Key baru (ES256/RS256/EdDSA):
+ *      tanda tangan, issuer, audience "authenticated", dan masa berlaku
+ *      dicek lokal dengan SUPABASE_JWKS. Token HS256 (kunci lama) dan
+ *      proyek tanpa JWKS melewati lapis ini.
+ *   2. SELALU: Supabase Auth (getUser) harus menerima token itu, jadi user
+ *      masih ada dan token sah menurut server, apa pun jenis kuncinya.
+ * Tidak bergantung pada pengaturan "Verify JWT" di gateway.
+ */
+async function verifikasiToken(token: string): Promise<{ id: string; email: string | null }> {
+  let alg: string;
+  try {
+    alg = String(decodeProtectedHeader(token).alg ?? "");
+  } catch {
+    throw new GagalAman(401, PESAN_SESI);
+  }
+
+  let sub: string | null = null;
+  if (alg !== "HS256" && JWKS) {
+    try {
+      const { payload } = await jwtVerify(token, JWKS, {
+        issuer: `${SUPABASE_URL}/auth/v1`,
+        audience: "authenticated",
+        algorithms: ["ES256", "RS256", "EdDSA"],
+      });
+      sub = typeof payload.sub === "string" ? payload.sub : null;
+    } catch {
+      throw new GagalAman(401, PESAN_SESI);
+    }
+    if (!sub) throw new GagalAman(401, PESAN_SESI);
+  }
+
+  const auth = createClient(SUPABASE_URL, KUNCI_PUBLIK, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await auth.auth.getUser(token);
+  if (error || !data.user) throw new GagalAman(401, PESAN_SESI);
+  if (sub && data.user.id !== sub) throw new GagalAman(401, PESAN_SESI);
+  return { id: data.user.id, email: data.user.email ?? null };
+}
+
+// ---------------------------------------------------------------------
 // CORS
 // ---------------------------------------------------------------------
 function headerCors(origin: string | null): Record<string, string> {
   const h: Record<string, string> = {
     "Content-Type": "application/json",
+    // Balasan bisa berisi password sementara: jangan disimpan cache
+    "Cache-Control": "no-store",
     "Vary": "Origin",
   };
   if (origin && ALLOWED_ORIGINS.includes(origin)) {
@@ -192,6 +291,29 @@ async function ubahProfil(admin: SupabaseClient, id: string, data: Partial<Profi
   }
 }
 
+/**
+ * Catat aksi Kelola User ke log_aktivitas. Perubahan lewat service_role
+ * tidak punya auth.uid(), jadi pelakunya dicatat di sini. Aksinya sudah
+ * terjadi, sehingga kegagalan mencatat hanya ditulis ke log fungsi.
+ */
+async function catatLog(
+  admin: SupabaseClient,
+  operator: Profil,
+  aksi: "tambah" | "ubah",
+  targetId: string,
+  detail: Record<string, unknown>,
+) {
+  const { error } = await admin.from("log_aktivitas").insert({
+    unit_id: operator.unit_id,
+    user_id: operator.id,
+    aksi,
+    tabel: "profiles",
+    data_id: targetId,
+    detail,
+  });
+  if (error) console.error("Log kelola-user gagal:", error);
+}
+
 // ---------------------------------------------------------------------
 // Aksi
 // ---------------------------------------------------------------------
@@ -212,7 +334,7 @@ async function gantiPassword(
   }
 
   // Verifikasi password lama: mencegah sesi yang tercuri mengganti password
-  const cek = createClient(SUPABASE_URL, ANON_KEY, {
+  const cek = createClient(SUPABASE_URL, KUNCI_PUBLIK, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { error: salah } = await cek.auth.signInWithPassword({
@@ -278,6 +400,12 @@ async function buat(admin: SupabaseClient, operator: Profil, body: Record<string
     throw new Error("Profil tidak terbentuk setelah createUser");
   }
 
+  await catatLog(admin, operator, "tambah", data.user.id, {
+    aksi_user: "buat",
+    nama: profil.nama_lengkap,
+    peran: profil.peran,
+  });
+
   // Password sementara hanya dikembalikan sekali ke Operator
   return { id: data.user.id, email: e, password_sementara: password };
 }
@@ -291,6 +419,23 @@ async function ubah(admin: SupabaseClient, operator: Profil, body: Record<string
   if (body.peran !== undefined) data.peran = peran(body.peran);
   if (Object.keys(data).length === 0) throw new GagalAman(400, "Tidak ada data yang diubah");
   await ubahProfil(admin, target.id, data);
+
+  // Hanya kolom yang benar-benar berubah
+  const sebelum: Record<string, unknown> = {};
+  const sesudah: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    const lama = target[k as keyof Profil];
+    if (lama !== v) {
+      sebelum[k] = lama;
+      sesudah[k] = v;
+    }
+  }
+  await catatLog(admin, operator, "ubah", target.id, {
+    aksi_user: "ubah",
+    nama: data.nama_lengkap ?? target.nama_lengkap,
+    sebelum,
+    sesudah,
+  });
   return { ok: true };
 }
 
@@ -301,6 +446,7 @@ async function nonaktifkan(admin: SupabaseClient, operator: Profil, body: Record
   await ubahProfil(admin, target.id, { aktif: false });
   const { error } = await admin.auth.admin.updateUserById(target.id, { ban_duration: BAN_SELAMANYA });
   if (error) throw error;
+  await catatLog(admin, operator, "ubah", target.id, { aksi_user: "nonaktifkan", nama: target.nama_lengkap });
   return { ok: true };
 }
 
@@ -310,6 +456,7 @@ async function aktifkan(admin: SupabaseClient, operator: Profil, body: Record<st
   const { error } = await admin.auth.admin.updateUserById(target.id, { ban_duration: "none" });
   if (error) throw error;
   await ubahProfil(admin, target.id, { aktif: true });
+  await catatLog(admin, operator, "ubah", target.id, { aksi_user: "aktifkan", nama: target.nama_lengkap });
   return { ok: true };
 }
 
@@ -321,6 +468,7 @@ async function resetPassword(admin: SupabaseClient, operator: Profil, body: Reco
   await ubahProfil(admin, target.id, { wajib_ganti_password: true });
   const { error } = await admin.auth.admin.updateUserById(target.id, { password });
   if (error) throw error;
+  await catatLog(admin, operator, "ubah", target.id, { aksi_user: "reset-password", nama: target.nama_lengkap });
   return { id: target.id, password_sementara: password };
 }
 
@@ -338,7 +486,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return balas(origin, 405, { error: "Metode tidak diizinkan" });
 
   try {
-    if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !ANON_KEY) {
+    if (!SUPABASE_URL || !KUNCI_RAHASIA || !KUNCI_PUBLIK) {
       throw new Error("Env Supabase tidak lengkap");
     }
 
@@ -346,13 +494,12 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (!token) throw new GagalAman(401, "Belum login");
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    const pengguna = await verifikasiToken(token);
+
+    const admin = createClient(SUPABASE_URL, KUNCI_RAHASIA, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: auth, error: eAuth } = await admin.auth.getUser(token);
-    if (eAuth || !auth.user) throw new GagalAman(401, "Sesi tidak valid, silakan login ulang");
-
-    const pemanggil = await ambilProfil(admin, auth.user.id);
+    const pemanggil = await ambilProfil(admin, pengguna.id);
     if (!pemanggil || !pemanggil.aktif) throw new GagalAman(403, "Akun tidak aktif");
 
     // --- Body ---
@@ -370,8 +517,8 @@ Deno.serve(async (req) => {
 
     // --- Aksi untuk semua user aktif ---
     if (body.aksi === "ganti-password") {
-      if (!auth.user.email) throw new GagalAman(400, "Akun tidak punya email");
-      return balas(origin, 200, await gantiPassword(admin, pemanggil.id, auth.user.email, body));
+      if (!pengguna.email) throw new GagalAman(400, "Akun tidak punya email");
+      return balas(origin, 200, await gantiPassword(admin, pemanggil.id, pengguna.email, body));
     }
 
     // --- Aksi khusus Operator ---

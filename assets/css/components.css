@@ -1864,3 +1864,39 @@
 #pesan-login {
   margin-bottom: 16px;
 }
+
+/* --- Pratinjau file (Detail Arsip) --- */
+.pratinjau-terbuka {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #f3f3f8;
+}
+
+.pratinjau-media {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.pratinjau-pdf {
+  height: min(78vh, 900px);
+}
+
+.pratinjau-cadangan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--garis);
+  background: var(--kartu);
+}
+
+.pratinjau-gambar {
+  height: auto;
+  max-height: 78vh;
+  object-fit: contain;
+  background: #fff;
+}

@@ -10,19 +10,17 @@
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip } from "../auth.js";
 import { pasangLayout } from "../layout.js";
-import { supabase } from "../supabase.js";
-import { NAMA_TIPE, ambilKategori, ambilLokasi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
-import { el, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, NAMA_PERAN } from "../utils.js";
+import { supabase, panggilFungsi } from "../supabase.js";
+import { NAMA_TIPE, ambilKategori, ambilLokasi, kalimatAksi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
+import { el, isi, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, NAMA_PERAN } from "../utils.js";
+
+// Signed URL hanya diterima bila mengarah ke proyek Supabase sendiri
+const ORIGIN_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
+const BISA_PRATINJAU = ["application/pdf", "image/jpeg", "image/png"];
+// Sama dengan BERLAKU_DETIK di Edge Function `unduh`
+const UMUR_LINK_MS = 60_000;
 
 const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const NAMA_AKSI = {
-  tambah: "menambahkan arsip",
-  ubah: "mengubah data arsip",
-  hapus: "memindahkan ke Tempat Sampah",
-  pulihkan: "memulihkan arsip",
-  unduh: "mengunduh file",
-};
 
 const sesi = await wajibLogin("arsip-detail");
 
@@ -107,7 +105,9 @@ async function mulai(sesi) {
     el(
       "div",
       { class: "aksi-kepala" },
-      el("button", { class: "tombol tombol-primer", type: "button", disabled: true, title: "Tersedia di Tahap 7c" }, ikon("unduh", 18), "Unduh"),
+      a.file_path
+        ? el("button", { class: "tombol tombol-primer", type: "button", on: { click: (e) => unduh(e.currentTarget) } }, ikon("unduh", 18), "Unduh")
+        : null,
       bisaUbahArsip(a, sesi) && !diSampah
         ? el("a", { class: "tombol tombol-sekunder", href: `arsip-form.html?id=${encodeURIComponent(a.id)}` }, ikon("edit", 18), "Edit")
         : null,
@@ -117,19 +117,33 @@ async function mulai(sesi) {
     ),
   );
 
-  // --- Pratinjau ---
+  // --- Pratinjau (dimuat setelah diklik: setiap pembukaan file tercatat di Log) ---
+  const bisaPratinjau = a.file_path && BISA_PRATINJAU.includes(a.file_tipe);
+  const tombolPratinjau = bisaPratinjau
+    ? el("button", { class: "tombol tombol-sekunder", type: "button", on: { click: () => tampilkanPratinjau() } }, ikon("mata", 18), "Tampilkan pratinjau")
+    : null;
+  const pesanPratinjau = el("span", {
+    class: "catatan-kecil",
+    text: !a.file_path
+      ? "Arsip ini tidak punya file."
+      : bisaPratinjau
+        ? "Demi keamanan, setiap kali file dilihat atau diunduh akan tercatat di Riwayat."
+        : "Pratinjau tidak tersedia untuk dokumen Word. Gunakan tombol Unduh.",
+  });
+  const wadahPratinjau = el(
+    "div",
+    { class: "pratinjau" },
+    el("span", { class: "ikon-besar" }, ikon("file", 32)),
+    el("strong", { text: a.file_nama ?? "Tidak ada file" }),
+    el("span", { text: `${NAMA_TIPE[a.file_tipe] ?? "File"} · ${formatUkuran(a.file_ukuran)}` }),
+    tombolPratinjau,
+    pesanPratinjau,
+  );
   const pratinjau = el(
     "section",
     { class: "kartu", "aria-labelledby": "judul-pratinjau" },
     el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-pratinjau", text: "Pratinjau file" })),
-    el(
-      "div",
-      { class: "pratinjau" },
-      el("span", { class: "ikon-besar" }, ikon("file", 32)),
-      el("strong", { text: a.file_nama ?? "Tidak ada file" }),
-      el("span", { text: `${NAMA_TIPE[a.file_tipe] ?? "File"} · ${formatUkuran(a.file_ukuran)}` }),
-      el("span", { class: "catatan-kecil", text: "Pratinjau dan unduh aktif setelah Edge Function unduh dipasang (Tahap 7c)." }),
-    ),
+    wadahPratinjau,
   );
 
   // --- Informasi ---
@@ -175,7 +189,7 @@ async function mulai(sesi) {
                 "li",
                 {},
                 el("strong", { text: u?.nama_lengkap ?? "Sistem" }),
-                ` ${NAMA_AKSI[l.aksi] ?? l.aksi}`,
+                ` ${kalimatAksi(l)}`,
                 u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] ?? "" }) : null,
                 el("time", { datetime: l.waktu, text: formatWaktu(l.waktu) }),
               );
@@ -189,6 +203,88 @@ async function mulai(sesi) {
     kepala,
     el("div", { class: "tata-detail" }, el("div", {}, pratinjau), el("div", {}, kartuInfo, kartuRiwayat)),
   );
+
+  /** Minta link sementara ke Edge Function `unduh`. Melempar Error berpesan aman. */
+  async function mintaLink(mode) {
+    const hasil = await panggilFungsi("unduh", { id: a.id, mode });
+    let url;
+    try {
+      url = new URL(hasil?.url);
+    } catch {
+      throw new Error("Link file tidak valid.");
+    }
+    if (url.origin !== ORIGIN_SUPABASE) throw new Error("Link file tidak valid.");
+    return url.href;
+  }
+
+  async function unduh(tombol) {
+    tombol.disabled = true;
+    try {
+      const url = await mintaLink("unduh");
+      // Link memakai ?download=..., jadi browser mengunduh tanpa meninggalkan halaman
+      location.assign(url);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Gagal mengunduh file.", "bahaya");
+    } finally {
+      setTimeout(() => (tombol.disabled = false), 1500);
+    }
+  }
+
+  let timerLink = null;
+
+  /** @param {HTMLButtonElement} tombol tombol yang diklik (awal atau "Muat ulang") */
+  async function tampilkanPratinjau(tombol = tombolPratinjau) {
+    const isiAwal = [...tombol.childNodes];
+    tombol.disabled = true;
+    tombol.textContent = "Memuat…";
+    let url;
+    try {
+      url = await mintaLink("pratinjau");
+    } catch (err) {
+      tombol.disabled = false;
+      isi(tombol, isiAwal);
+      toast(err instanceof Error ? err.message : "Gagal memuat pratinjau.", "bahaya");
+      return;
+    }
+    clearTimeout(timerLink);
+    // Isi file tampil dari domain Supabase (beda origin dengan aplikasi),
+    // jadi isi file tidak bisa membaca sesi login di halaman ini.
+    const media =
+      a.file_tipe === "application/pdf"
+        ? el("iframe", { class: "pratinjau-media pratinjau-pdf", src: url, title: `Pratinjau ${a.file_nama ?? "file"}`, referrerpolicy: "no-referrer" })
+        : el("img", { class: "pratinjau-media pratinjau-gambar", src: url, alt: `Pratinjau ${a.file_nama ?? "gambar arsip"}`, referrerpolicy: "no-referrer" });
+    wadahPratinjau.classList.add("pratinjau-terbuka");
+    isi(wadahPratinjau, media, a.file_tipe === "application/pdf" ? barCadangan(url) : null);
+  }
+
+  /**
+   * Cadangan bila PDF tidak tampil di dalam halaman (pengaturan browser,
+   * dsb.): buka link yang SAMA di tab baru, jadi tidak menambah catatan
+   * Log. Link hanya berlaku 60 detik; setelah itu diganti tombol yang
+   * meminta link baru (tercatat lagi sebagai pratinjau).
+   */
+  function barCadangan(url) {
+    const tautan = el(
+      "a",
+      { class: "tombol tombol-sekunder tombol-kecil", href: url, target: "_blank", rel: "noopener noreferrer", referrerpolicy: "no-referrer" },
+      ikon("tab-baru", 16),
+      "Buka di tab baru",
+    );
+    const catatan = el("span", { class: "catatan-kecil", text: "PDF tidak tampil? Buka di tab baru (link berlaku 1 menit)." });
+    const bar = el("div", { class: "pratinjau-cadangan" }, catatan, tautan);
+
+    timerLink = setTimeout(() => {
+      const muatUlang = el(
+        "button",
+        { class: "tombol tombol-sekunder tombol-kecil", type: "button", on: { click: () => tampilkanPratinjau(muatUlang) } },
+        ikon("reset", 16),
+        "Muat ulang pratinjau",
+      );
+      catatan.textContent = "Link pratinjau sudah kedaluwarsa. Muat ulang untuk membuka di tab baru.";
+      tautan.replaceWith(muatUlang);
+    }, UMUR_LINK_MS - 5_000);
+    return bar;
+  }
 
   async function hapus(arsip) {
     const ya = await konfirmasi({
@@ -226,7 +322,7 @@ async function ambilNama(ids) {
 async function ambilRiwayat(id) {
   const { data, error } = await supabase
     .from("log_aktivitas")
-    .select("id, user_id, aksi, waktu")
+    .select("id, user_id, aksi, detail, waktu")
     .eq("tabel", "arsip")
     .eq("data_id", id)
     .order("waktu", { ascending: false })

@@ -1,53 +1,69 @@
 // =====================================================================
 // Halaman Log Aktivitas (Operator & Kepala Sekolah, hanya lihat)
 //
-// Tidak ada tombol ubah/hapus: RLS log_aktivitas hanya punya policy
-// SELECT, dan log diisi trigger database (Tahap 8).
-// Isi kolom `detail` (jsonb) bisa berisi teks dari user (mis. judul
-// arsip) — selalu ditampilkan sebagai teks, tidak pernah sebagai HTML.
+// * Baris disaring RLS log_select (unit sendiri, Operator/Kepsek).
+//   Staf ditolak di database, bukan hanya oleh menu.
+// * Tidak ada tombol ubah/hapus: tidak ada policy/grant selain SELECT.
+// * Filter & paginasi di server. Nilai filter divalidasi dulu (aksi dari
+//   daftar tetap, tanggal berformat, user dari daftar profil, kata kunci
+//   lewat bersihkanCari) sebelum masuk ke query.
+// * Isi `detail` (jsonb) bisa berisi teks dari user (judul arsip, nama):
+//   selalu ditampilkan sebagai teks, tidak pernah sebagai HTML.
 // =====================================================================
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
+import { supabase } from "../supabase.js";
+import { PILIHAN_AKSI, ambilProfilUnit, bersihkanCari, labelAksi, pesanGalat } from "../data.js";
 import { el, isi, ikon, formatAngka, formatWaktu, paginasi, NAMA_PERAN } from "../utils.js";
-import { LOG, USERS, cariUser } from "../data-contoh.js";
 
 const PER_HALAMAN = 15;
+const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const AKSI = {
-  tambah: { label: "Tambah", kelas: "lencana-hijau" },
-  ubah: { label: "Ubah", kelas: "lencana-biru" },
-  hapus: { label: "Hapus", kelas: "lencana-rahasia" },
-  pulihkan: { label: "Pulihkan", kelas: "lencana-kuning" },
-  unduh: { label: "Unduh", kelas: "" },
-  login: { label: "Login", kelas: "lencana-abu" },
+const KELAS_AKSI = {
+  tambah: "lencana-hijau",
+  ubah: "lencana-biru",
+  hapus: "lencana-rahasia",
+  pulihkan: "lencana-kuning",
+  unduh: "",
+  login: "lencana-abu",
 };
 
 const NAMA_KOLOM = {
   judul: "judul",
   nomor_arsip: "nomor",
   kategori_id: "kategori",
+  tanggal_dokumen: "tanggal",
+  tahun: "tahun",
+  asal_tujuan: "asal/tujuan",
   keterangan: "keterangan",
   lokasi_id: "lokasi fisik",
   rahasia: "sifat",
   file_path: "file",
+  nama_lengkap: "nama",
+  jabatan: "jabatan",
+  peran: "peran",
 };
 
-const sesi = wajibLogin("log");
+const sesi = await wajibLogin("log");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "log", judul: "Log Aktivitas" });
   mulai();
 }
 
-function mulai() {
+async function mulai() {
   const fCari = document.getElementById("f-cari");
   const fAksi = document.getElementById("f-aksi");
   const fUser = document.getElementById("f-user");
   const fDari = document.getElementById("f-dari");
   const fSampai = document.getElementById("f-sampai");
   const tbody = document.getElementById("tabel-log");
+  const infoHalaman = document.getElementById("info-halaman");
+  const nav = document.getElementById("paginasi");
   let halaman = 1;
+  let urutan = 0; // abaikan jawaban query lama yang datang terlambat
 
   document.getElementById("wadah-cari").prepend(ikon("cari", 18));
   document.getElementById("tombol-reset").prepend(ikon("reset", 16));
@@ -55,56 +71,105 @@ function mulai() {
   isi(
     fAksi,
     el("option", { value: "", text: "Semua aksi" }),
-    Object.entries(AKSI).map(([k, v]) => el("option", { value: k, text: v.label })),
+    Object.entries(PILIHAN_AKSI).map(([k, v]) => el("option", { value: k, text: v })),
   );
+
+  barisPesan("Memuat log…");
+  let profil;
+  try {
+    profil = await ambilProfilUnit();
+  } catch (err) {
+    barisPesan(pesanGalat(err, "Gagal memuat log aktivitas."));
+    return;
+  }
+  const petaProfil = new Map(profil.map((p) => [p.id, p]));
   isi(
     fUser,
     el("option", { value: "", text: "Semua pengguna" }),
-    USERS.map((u) => el("option", { value: u.id, text: u.nama_lengkap })),
+    profil.map((p) => el("option", { value: p.id, text: p.aktif ? p.nama_lengkap : `${p.nama_lengkap} (nonaktif)` })),
   );
 
-  function gambar() {
-    const q = fCari.value.trim().toLowerCase();
-    const dari = fDari.value;
-    const sampai = fSampai.value;
+  function barisPesan(teks) {
+    isi(tbody, el("tr", {}, el("td", { colspan: 4, class: "kosong", text: teks })));
+  }
 
-    const hasil = LOG.filter((l) => {
-      const tanggal = l.waktu.slice(0, 10);
-      if (fAksi.value && l.aksi !== fAksi.value) return false;
-      if (fUser.value && l.user_id !== fUser.value) return false;
-      if (dari && tanggal < dari) return false;
-      if (sampai && tanggal > sampai) return false;
-      if (q) {
-        const nama = cariUser(l.user_id)?.nama_lengkap ?? "";
-        const judul = typeof l.detail?.judul === "string" ? l.detail.judul : "";
-        if (!`${nama} ${judul}`.toLowerCase().includes(q)) return false;
-      }
-      return true;
-    });
+  /** Tanggal lokal (yyyy-mm-dd) → ISO; `geser` hari ditambahkan (untuk batas "sampai"). */
+  function awalHari(tanggal, geser = 0) {
+    if (!POLA_TANGGAL.test(tanggal)) return null;
+    const d = new Date(`${tanggal}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return null;
+    d.setDate(d.getDate() + geser);
+    return d.toISOString();
+  }
 
-    const jumlahHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN));
-    halaman = Math.min(halaman, jumlahHalaman);
-    const awal = (halaman - 1) * PER_HALAMAN;
-    const tampil = hasil.slice(awal, awal + PER_HALAMAN);
+  async function muat() {
+    const nomor = ++urutan;
+    let q = supabase
+      .from("log_aktivitas")
+      .select("id, user_id, aksi, tabel, data_id, detail, waktu", { count: "exact" })
+      .order("waktu", { ascending: false })
+      .order("id", { ascending: false });
 
-    if (tampil.length === 0) {
-      isi(tbody, el("tr", {}, el("td", { colspan: 4, class: "kosong", text: "Tidak ada aktivitas yang cocok dengan filter." })));
-    } else {
-      isi(tbody, tampil.map(baris));
+    const aksi = fAksi.value;
+    if (aksi === "pratinjau") {
+      q = q.eq("aksi", "unduh").eq("detail->>mode", "pratinjau");
+    } else if (aksi === "unduh") {
+      q = q.eq("aksi", "unduh").or("detail->>mode.is.null,detail->>mode.neq.pratinjau");
+    } else if (Object.hasOwn(PILIHAN_AKSI, aksi)) {
+      q = q.eq("aksi", aksi);
     }
 
-    document.getElementById("info-halaman").textContent = hasil.length
-      ? `Menampilkan ${awal + 1}–${awal + tampil.length} dari ${formatAngka(hasil.length)} aktivitas`
+    if (POLA_UUID.test(fUser.value) && petaProfil.has(fUser.value)) q = q.eq("user_id", fUser.value);
+
+    const dari = awalHari(fDari.value);
+    const sampai = awalHari(fSampai.value, 1);
+    if (dari) q = q.gte("waktu", dari);
+    if (sampai) q = q.lt("waktu", sampai);
+
+    const cari = bersihkanCari(fCari.value);
+    if (cari) {
+      // bersihkanCari() membuang koma, kurung, tanda kutip, % dan *
+      const pola = `*${cari}*`;
+      const kata = cari.toLowerCase();
+      const idCocok = profil.filter((p) => p.nama_lengkap.toLowerCase().includes(kata)).map((p) => p.id);
+      const syarat = [`detail->>judul.ilike.${pola}`, `detail->>nama.ilike.${pola}`];
+      if (idCocok.length) syarat.push(`user_id.in.(${idCocok.join(",")})`);
+      q = q.or(syarat.join(","));
+    }
+
+    const awal = (halaman - 1) * PER_HALAMAN;
+    const { data, error, count } = await q.range(awal, awal + PER_HALAMAN - 1);
+    if (nomor !== urutan) return;
+
+    if (error) {
+      // Halaman di luar jangkauan setelah filter berubah
+      if (error.code === "PGRST103" && halaman > 1) {
+        halaman = 1;
+        return muat();
+      }
+      barisPesan(pesanGalat(error, "Gagal memuat log aktivitas."));
+      infoHalaman.textContent = "";
+      isi(nav);
+      return;
+    }
+
+    const jumlah = count ?? 0;
+    const jumlahHalaman = Math.max(1, Math.ceil(jumlah / PER_HALAMAN));
+    if (data.length) isi(tbody, data.map(baris));
+    else barisPesan("Tidak ada aktivitas yang cocok dengan filter.");
+
+    infoHalaman.textContent = jumlah
+      ? `Menampilkan ${formatAngka(awal + 1)}–${formatAngka(awal + data.length)} dari ${formatAngka(jumlah)} aktivitas`
       : "0 aktivitas";
-    paginasi(document.getElementById("paginasi"), halaman, jumlahHalaman, (ke) => {
+    paginasi(nav, halaman, jumlahHalaman, (ke) => {
       halaman = ke;
-      gambar();
+      muat();
     });
   }
 
   function baris(l) {
-    const u = cariUser(l.user_id);
-    const aksi = AKSI[l.aksi] ?? { label: l.aksi, kelas: "lencana-abu" };
+    const u = petaProfil.get(l.user_id);
+    const kelas = labelAksi(l) === "Pratinjau" ? "lencana-abu" : KELAS_AKSI[l.aksi] ?? "lencana-abu";
     return el(
       "tr",
       {},
@@ -112,26 +177,45 @@ function mulai() {
       el(
         "td",
         { class: "sel-utama", "data-label": "Pengguna" },
-        el("span", { class: "sel-judul", text: u?.nama_lengkap ?? "Sistem" }),
-        u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] }) : null,
+        el("span", { class: "sel-judul", text: u?.nama_lengkap ?? (l.user_id ? "Pengguna lain" : "Sistem") }),
+        u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] ?? "" }) : null,
       ),
-      el("td", { class: "sel-nowrap", "data-label": "Aksi" }, el("span", { class: `lencana ${aksi.kelas}`, text: aksi.label })),
+      el("td", { class: "sel-nowrap", "data-label": "Aksi" }, el("span", { class: `lencana ${kelas}`, text: labelAksi(l) })),
       el("td", { "data-label": "Data" }, isiData(l)),
     );
   }
 
+  function teksNilai(kolom, nilai) {
+    if (nilai === null || nilai === undefined || nilai === "") return "—";
+    if (kolom === "peran") return NAMA_PERAN[nilai] ?? String(nilai);
+    return String(nilai);
+  }
+
   function isiData(l) {
+    const d = l.detail && typeof l.detail === "object" ? l.detail : {};
     if (l.aksi === "login") return el("span", { class: "sel-sub", text: "Masuk ke aplikasi" });
 
-    const judul = typeof l.detail?.judul === "string" ? l.detail.judul : null;
-    const kolom = Array.isArray(l.detail?.kolom)
-      ? l.detail.kolom.map((k) => NAMA_KOLOM[k] ?? String(k)).join(", ")
-      : null;
+    // Kelola User (dicatat Edge Function kelola-user)
+    if (l.tabel === "profiles") {
+      const target = petaProfil.get(l.data_id);
+      const nama = target?.nama_lengkap ?? (typeof d.nama === "string" ? d.nama : "User");
+      let sub = null;
+      if (d.sebelum && d.sesudah && typeof d.sesudah === "object") {
+        sub = Object.keys(d.sesudah)
+          .map((k) => `${NAMA_KOLOM[k] ?? k}: ${teksNilai(k, d.sebelum?.[k])} → ${teksNilai(k, d.sesudah[k])}`)
+          .join("; ");
+      } else if (d.aksi_user === "buat" && typeof d.peran === "string") {
+        sub = `Peran: ${teksNilai("peran", d.peran)}`;
+      }
+      return el("div", {}, el("span", { text: `User: ${nama}` }), sub ? el("span", { class: "sel-sub", text: sub }) : null);
+    }
 
+    const judul = typeof d.judul === "string" ? d.judul : null;
+    const kolom = Array.isArray(d.kolom) ? d.kolom.map((k) => NAMA_KOLOM[k] ?? String(k)).join(", ") : null;
     return el(
       "div",
       {},
-      l.tabel === "arsip" && l.data_id
+      l.tabel === "arsip" && POLA_UUID.test(l.data_id ?? "")
         ? el("a", { href: `arsip-detail.html?id=${encodeURIComponent(l.data_id)}`, text: judul ?? "Arsip" })
         : el("span", { text: judul ?? l.tabel ?? "—" }),
       kolom ? el("span", { class: "sel-sub", text: `Diubah: ${kolom}` }) : null,
@@ -144,13 +228,13 @@ function mulai() {
     clearTimeout(jedaKetik);
     jedaKetik = setTimeout(() => {
       halaman = 1;
-      gambar();
-    }, 250);
+      muat();
+    }, 300);
   });
   for (const f of [fAksi, fUser, fDari, fSampai]) {
     f.addEventListener("change", () => {
       halaman = 1;
-      gambar();
+      muat();
     });
   }
   const form = document.getElementById("filter");
@@ -158,9 +242,9 @@ function mulai() {
   form.addEventListener("reset", () =>
     setTimeout(() => {
       halaman = 1;
-      gambar();
+      muat();
     }),
   );
 
-  gambar();
+  await muat();
 }

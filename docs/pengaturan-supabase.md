@@ -15,18 +15,29 @@ Authentication → Sign In / Providers:
 - [ ] **Allow anonymous sign-ins = OFF** (user anonim tetap mendapat role `authenticated`)
 - [ ] Hanya provider **Email** yang aktif; Google, GitHub, dan provider lain mati
 - [ ] Email provider → **Minimum password length: 10**, Password requirements: **letters and digits** (minimal)
+- [ ] Email provider → **Secure password change = ON**
+- [ ] Email provider → **Prevent use of leaked passwords = ON** bila tersedia (fitur ini hanya ada di paket berbayar; di paket Free biarkan dan catat sebagai belum aktif)
+
+Alasan tiga pengaturan password di atas: password bisa diganti lewat dua jalan.
+
+1. **Edge Function `kelola-user`** (aksi `ganti-password`, dipakai halaman web): memeriksa password lama dan aturan password sendiri.
+2. **`supabase.auth.updateUser({ password })` bawaan Supabase**: siapa pun yang memegang sesi login (misalnya sesi yang tercuri) bisa memanggilnya langsung dengan publishable key, tanpa lewat `kelola-user`, sehingga pengecekan password lama di fungsi itu terlewati.
+
+Jalan kedua tidak bisa ditutup dari kode web, jadi Auth sendiri harus menegakkan aturannya: panjang minimal dan huruf+angka berlaku juga untuk `updateUser`, *Secure password change* meminta login ulang/verifikasi bila sesi sudah lama, dan *leaked password protection* menolak password yang pernah bocor. Catatan: `updateUser` bawaan tidak mengubah `profiles.wajib_ganti_password`, jadi user dengan password sementara tetap terkunci RLS sampai ganti lewat `kelola-user`.
 
 Authentication → Rate Limits:
 
 - [ ] Biarkan nilai bawaan (jangan dinaikkan)
 
-## Edge Function `kelola-user` (Tahap 4)
+## Edge Function `kelola-user` & `unduh` (Tahap 4 & 7c)
 
-- [ ] Deploy dengan **Verify JWT aktif** (jangan pakai `--no-verify-jwt`)
+Langkah lengkap lewat Dashboard: [deploy-edge-function.md](deploy-edge-function.md).
+
+- [ ] **Verify JWT** sesuai jenis kunci JWT proyek (Langkah 4 panduan): proyek dengan **JWT Signing Keys** baru → OFF; proyek yang masih memakai legacy JWT secret → ON. Kedua fungsi selalu memeriksa token sendiri (SUPABASE_JWKS + Supabase Auth), jadi OFF tetap aman.
 - [ ] Secret `ALLOWED_ORIGINS`:
-  - arsip-dev: `http://127.0.0.1:5500,http://localhost:5500`
+  - arsip-dev: `http://localhost:5500,http://127.0.0.1:5500`
   - arsip-prod: URL GitHub Pages saja (misalnya `https://toharizalahmad.github.io`, tanpa garis miring dan path di belakang)
-- [ ] `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` sudah disediakan otomatis oleh Supabase. **Jangan** ditulis di file mana pun.
+- [ ] `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, `SUPABASE_PUBLISHABLE_KEYS`, dan `SUPABASE_JWKS` sudah disediakan otomatis oleh Supabase (kunci lama `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY` hanya cadangan). **Jangan** ditulis, disalin, atau dibuat ulang di file/secret mana pun.
 
 ## API (Tahap 5)
 
@@ -37,7 +48,7 @@ Project Settings → Data API:
 ## Storage (Tahap 5)
 
 - [ ] Bucket `arsip` dibuat lewat `03-storage.sql`, **jangan** diubah dari dashboard. Pastikan tetap **Private**, batas 5 MB, 4 tipe MIME.
-- [ ] Front-end membuat signed URL dengan umur pendek (60 detik). Catatan: umur ini ditentukan sisi klien dan belum bisa dipaksa dari database.
+- [ ] Signed URL dibuat Edge Function `unduh` (60 detik, tercatat di Log). Setelah `07-unduh.sql`, browser tidak bisa lagi membuat signed URL sendiri untuk file arsip aktif.
 
 ## Urutan menjalankan SQL
 
@@ -50,7 +61,9 @@ Untuk database baru (misalnya arsip-prod), jalankan berurutan:
 5. `04-trigger.sql` (bagian B butuh helper dari 02 dan 03)
 6. `05-data-awal.sql`
 7. `06-kategori-awal.sql` (9 kategori + sub-kategori, 3 lokasi fisik contoh; aman dijalankan ulang)
-8. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+8. `07-unduh.sql` (hak insert log untuk Edge Function `unduh` dan `kelola-user`, policy baca storage diperketat)
+9. `08-dashboard.sql` (fungsi `ringkasan_penyimpanan()` untuk kuota di Dashboard & Pengaturan; hanya angka total, tidak bisa dipanggil `anon`)
+10. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
 
 File yang sudah pernah dijalankan tidak perlu dijalankan ulang. Perubahan tabel berikutnya dibuat sebagai file migrasi baru (`01c-...sql`, dst.), bukan dengan mengedit file lama.
 

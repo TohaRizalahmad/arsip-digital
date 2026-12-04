@@ -1,8 +1,9 @@
 // =====================================================================
 // Halaman Kelola User (khusus Operator)
 //
-// TAHAP 7: semua aksi lewat Edge Function kelola-user
+// Semua data & aksi lewat Edge Function kelola-user (Tahap 7d):
 //   daftar | buat | ubah | nonaktifkan | aktifkan | reset-password
+// Halaman ini tidak membaca/mengubah tabel profiles secara langsung.
 // Aturan yang dicerminkan di tampilan (dan DITEGAKKAN di server):
 //   * Operator tidak bisa mengubah / menonaktifkan / reset akun sendiri.
 //   * Unit wajib punya minimal satu Operator aktif (trigger database).
@@ -24,38 +25,70 @@ import {
   toast,
   NAMA_PERAN,
 } from "../utils.js";
-import { USERS, LOG } from "../data-contoh.js";
+import { panggilFungsi } from "../supabase.js";
 
 const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PERAN_LENCANA = { operator: "", kepsek: "lencana-biru", staf: "lencana-abu" };
 
-const sesi = wajibLogin("users");
+const sesi = await wajibLogin("users");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "users", judul: "Kelola User" });
   mulai(sesi);
 }
 
-function mulai(sesi) {
-  // MODE DEMO: salinan data, perubahan hanya selama halaman terbuka
-  const daftar = structuredClone(USERS);
+async function mulai(sesi) {
+  let daftar = [];
   const tbody = document.getElementById("tabel-user");
+  const info = document.getElementById("info-user");
 
   const tombolTambah = document.getElementById("tombol-tambah");
   tombolTambah.prepend(ikon("tambah", 18));
   tombolTambah.addEventListener("click", tambah);
 
   const operatorAktif = () => daftar.filter((u) => u.peran === "operator" && u.aktif);
-  const loginTerakhir = (id) => LOG.find((l) => l.aksi === "login" && l.user_id === id)?.waktu ?? null;
+
+  function barisPesan(teks) {
+    isi(tbody, el("tr", {}, el("td", { colspan: 6, class: "kosong", text: teks })));
+  }
+
+  /** Ambil ulang daftar dari server. false bila gagal (pesan sudah tampil). */
+  async function muat() {
+    try {
+      const hasil = await panggilFungsi("kelola-user", { aksi: "daftar" });
+      if (!Array.isArray(hasil?.users)) throw new Error("Data user tidak valid.");
+      daftar = hasil.users;
+      gambar();
+      return true;
+    } catch (err) {
+      daftar = [];
+      barisPesan(err instanceof Error ? err.message : "Gagal memuat daftar user.");
+      info.textContent = "";
+      return false;
+    }
+  }
+
+  /** Jalankan aksi di server, lalu muat ulang daftar. Mengembalikan hasil atau null. */
+  async function jalankan(body, pesanGagal) {
+    try {
+      const hasil = await panggilFungsi("kelola-user", body);
+      await muat();
+      return hasil ?? {};
+    } catch (err) {
+      toast(err instanceof Error ? err.message : pesanGagal, "bahaya");
+      return null;
+    }
+  }
 
   function gambar() {
     const urut = [...daftar].sort(
       (a, b) => Number(b.aktif) - Number(a.aktif) || a.nama_lengkap.localeCompare(b.nama_lengkap, "id"),
     );
-    isi(tbody, urut.map(baris));
+    if (urut.length) isi(tbody, urut.map(baris));
+    else barisPesan("Belum ada user.");
 
     const aktif = daftar.filter((u) => u.aktif).length;
-    document.getElementById("info-user").textContent =
+    info.textContent =
       `${formatAngka(daftar.length)} user · ${formatAngka(aktif)} aktif · ${formatAngka(operatorAktif().length)} Operator aktif`;
 
     // Rancangan: minimal 2 Operator (dijaga secara prosedur)
@@ -76,7 +109,7 @@ function mulai(sesi) {
 
   function baris(u) {
     const diriSendiri = u.id === sesi.id;
-    const login = loginTerakhir(u.id);
+    const login = u.login_terakhir;
 
     return el(
       "tr",
@@ -86,10 +119,10 @@ function mulai(sesi) {
         { class: "sel-utama", "data-label": "Nama" },
         el("span", { class: "sel-judul", text: u.nama_lengkap }),
         diriSendiri ? el("span", { class: "lencana lencana-akun", text: "Akun Anda" }) : null,
-        el("span", { class: "sel-sub", text: u.email }),
+        el("span", { class: "sel-sub", text: u.email ?? "—" }),
       ),
       el("td", { "data-label": "Jabatan", text: u.jabatan ?? "—" }),
-      el("td", { class: "sel-nowrap", "data-label": "Peran" }, el("span", { class: `lencana ${PERAN_LENCANA[u.peran]}`, text: NAMA_PERAN[u.peran] })),
+      el("td", { class: "sel-nowrap", "data-label": "Peran" }, el("span", { class: `lencana ${PERAN_LENCANA[u.peran] ?? "lencana-abu"}`, text: NAMA_PERAN[u.peran] ?? u.peran })),
       el(
         "td",
         { "data-label": "Status" },
@@ -129,6 +162,7 @@ function mulai(sesi) {
   async function tambah() {
     const f = bidangUser();
     let dibuat = null;
+    let password = null;
     const ok = await dialogForm({
       judul: "Tambah user",
       tombol: "Buat akun",
@@ -138,27 +172,27 @@ function mulai(sesi) {
         const nama = f.nama.input.value.trim();
         if (!POLA_EMAIL.test(email) || email.length > 254) return "Format email tidak valid.";
         if (!nama) return "Nama lengkap wajib diisi.";
-        await jeda();
-        // Pesan sama seperti Edge Function (tidak memastikan email terdaftar)
-        if (daftar.some((u) => u.email === email)) return "User gagal dibuat. Pastikan email belum terdaftar.";
-
-        dibuat = {
-          id: `p-baru-${Date.now()}`,
-          nama_lengkap: nama,
-          jabatan: f.jabatan.input.value.trim() || null,
-          email,
-          peran: f.peran.input.value,
-          aktif: true,
-          wajib_ganti_password: true,
-        };
-        daftar.push(dibuat);
-        return null;
+        try {
+          const hasil = await panggilFungsi("kelola-user", {
+            aksi: "buat",
+            email,
+            nama_lengkap: nama,
+            jabatan: f.jabatan.input.value.trim(),
+            peran: f.peran.input.value,
+          });
+          if (typeof hasil?.password_sementara !== "string") return "Akun dibuat, tetapi password sementara tidak diterima. Lakukan reset password.";
+          dibuat = { nama_lengkap: nama, email: hasil.email ?? email };
+          password = hasil.password_sementara;
+          return null;
+        } catch (err) {
+          return err instanceof Error ? err.message : "User gagal dibuat.";
+        }
       },
     });
     if (!ok || !dibuat) return;
-    gambar();
-    // MODE DEMO: di Tahap 7 password ini dikirim oleh Edge Function
-    await tampilkanPasswordSementara(dibuat, buatPasswordSementara(), "Akun dibuat");
+    await muat();
+    await tampilkanPasswordSementara(dibuat, password, "Akun dibuat");
+    password = null;
   }
 
   async function ubah(u) {
@@ -173,14 +207,23 @@ function mulai(sesi) {
         if (u.peran === "operator" && peranBaru !== "operator" && operatorAktif().length <= 1) {
           return "Unit harus punya minimal satu Operator aktif.";
         }
-        await jeda();
-        Object.assign(u, { nama_lengkap: nama, jabatan: f.jabatan.input.value.trim() || null, peran: peranBaru });
-        return null;
+        const jabatan = f.jabatan.input.value.trim();
+        const body = { aksi: "ubah", id: u.id };
+        if (nama !== u.nama_lengkap) body.nama_lengkap = nama;
+        if (jabatan !== (u.jabatan ?? "")) body.jabatan = jabatan;
+        if (peranBaru !== u.peran) body.peran = peranBaru;
+        if (Object.keys(body).length === 2) return null; // tidak ada perubahan
+        try {
+          await panggilFungsi("kelola-user", body);
+          return null;
+        } catch (err) {
+          return err instanceof Error ? err.message : "Data user gagal disimpan.";
+        }
       },
     });
     if (ok) {
-      gambar();
-      toast("Data user disimpan (demo).", "sukses");
+      await muat();
+      toast("Data user disimpan.", "sukses");
     }
   }
 
@@ -197,10 +240,13 @@ function mulai(sesi) {
       tombol: "Reset password",
     });
     if (!ya) return;
-    await jeda();
-    u.wajib_ganti_password = true;
-    gambar();
-    await tampilkanPasswordSementara(u, buatPasswordSementara(), "Password direset");
+    const hasil = await jalankan({ aksi: "reset-password", id: u.id }, "Password gagal direset.");
+    if (!hasil) return;
+    if (typeof hasil.password_sementara !== "string") {
+      toast("Password direset, tetapi password sementara tidak diterima. Ulangi reset.", "bahaya");
+      return;
+    }
+    await tampilkanPasswordSementara(u, hasil.password_sementara, "Password direset");
   }
 
   async function nonaktifkan(u) {
@@ -220,10 +266,9 @@ function mulai(sesi) {
       bahaya: true,
     });
     if (!ya) return;
-    await jeda();
-    u.aktif = false;
-    gambar();
-    toast(`${u.nama_lengkap} dinonaktifkan (demo).`, "sukses");
+    if (await jalankan({ aksi: "nonaktifkan", id: u.id }, "User gagal dinonaktifkan.")) {
+      toast(`${u.nama_lengkap} dinonaktifkan.`, "sukses");
+    }
   }
 
   async function aktifkan(u) {
@@ -233,13 +278,13 @@ function mulai(sesi) {
       tombol: "Aktifkan",
     });
     if (!ya) return;
-    await jeda();
-    u.aktif = true;
-    gambar();
-    toast(`${u.nama_lengkap} diaktifkan kembali (demo).`, "sukses");
+    if (await jalankan({ aksi: "aktifkan", id: u.id }, "User gagal diaktifkan.")) {
+      toast(`${u.nama_lengkap} diaktifkan kembali.`, "sukses");
+    }
   }
 
-  gambar();
+  barisPesan("Memuat daftar user…");
+  await muat();
 }
 
 // ---------------------------------------------------------------------
@@ -319,7 +364,7 @@ function tampilkanPasswordSementara(u, password, judul) {
           { class: "dialog-isi dialog-isi-rapat" },
           "Password sementara untuk ",
           el("strong", { text: u.nama_lengkap }),
-          ` (${u.email}):`,
+          ` (${u.email ?? "email tidak diketahui"}):`,
         ),
         el("div", { class: "kotak-rahasia" }, keluaran, tombolSalin),
         el(
@@ -359,25 +404,3 @@ function tombolAksi(namaIkon, label, aksi, bahaya = false) {
     ikon(namaIkon, 18),
   );
 }
-
-/**
- * MODE DEMO saja. Di Tahap 7 password sementara dibuat Edge Function
- * (crypto.getRandomValues di server), bukan di browser.
- */
-function buatPasswordSementara(panjang = 16) {
-  const huruf = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  const angka = "23456789";
-  const semua = huruf + angka;
-  const batas = 256 - (256 % semua.length);
-  for (;;) {
-    let p = "";
-    const b = new Uint8Array(1);
-    while (p.length < panjang) {
-      crypto.getRandomValues(b);
-      if (b[0] < batas) p += semua[b[0] % semua.length];
-    }
-    if (/[A-Za-z]/.test(p) && /[0-9]/.test(p)) return p;
-  }
-}
-
-const jeda = () => new Promise((r) => setTimeout(r, 400));

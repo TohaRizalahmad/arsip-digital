@@ -3,30 +3,56 @@
 //   Operator : Kategori, Lokasi fisik, Profil unit, Ganti password
 //   Lainnya  : Ganti password saja
 //
-// Yang menegakkan aturan di Tahap 7 adalah database, bukan halaman ini:
+// Tersambung ke Supabase (Tahap 7d). Yang menegakkan aturan adalah
+// database, bukan halaman ini:
 //   * insert/update kategori, lokasi, unit hanya Operator (02-rls.sql)
 //   * kategori TIDAK punya grant delete → hanya bisa dinonaktifkan
 //   * maksimal dua tingkat + induk satu unit (trigger jaga_tingkat_kategori,
 //     jaga_unit_relasi_kategori di 04-trigger.sql)
 //   * lokasi yang masih dipakai arsip tidak bisa dihapus (FK restrict)
+//   * profil unit: hanya nama & alamat (grant per kolom + RLS unit_update)
+// Bagian Operator tidak dibuat sama sekali untuk peran lain.
 // =====================================================================
 
-import { wajibLogin } from "../auth.js";
+import { wajibLogin, keluar } from "../auth.js";
 import { pasangLayout } from "../layout.js";
 import { buatFormGantiPassword } from "../password.js";
 import { el, isi, ikon, idUnik, formatAngka, formatUkuran, konfirmasi, dialogForm, toast } from "../utils.js";
-import { UNIT, KATEGORI, LOKASI, ARSIP, KUOTA_STORAGE, labelLokasi } from "../data-contoh.js";
+import { supabase } from "../supabase.js";
+import {
+  KUOTA_STORAGE,
+  MAKS_BYTE,
+  ambilKategori,
+  ambilLokasi,
+  ambilRingkasanPenyimpanan,
+  ambilSemua,
+  labelLokasi,
+  pesanGalat,
+} from "../data.js";
 
-const MAKS_UPLOAD = 5 * 1024 * 1024;
+// Pesan dari trigger database (04-trigger.sql) yang aman ditampilkan
+const PESAN_TRIGGER = [
+  "Sub-kategori tidak boleh punya sub-kategori",
+  "Kategori yang punya sub-kategori tidak bisa dijadikan sub-kategori",
+];
 
-const sesi = wajibLogin("pengaturan");
+function galat(error, cadangan) {
+  const pesan = String(error?.message ?? "");
+  if (error?.code === "P0001" && PESAN_TRIGGER.includes(pesan)) {
+    console.error(error);
+    return `${pesan}.`;
+  }
+  return pesanGalat(error, cadangan);
+}
+
+const sesi = await wajibLogin("pengaturan");
 
 if (sesi) {
   pasangLayout(sesi, { halaman: "pengaturan", judul: "Pengaturan" });
   mulai(sesi);
 }
 
-function mulai(sesi) {
+async function mulai(sesi) {
   const panel = document.getElementById("panel");
 
   if (sesi.peran !== "operator") {
@@ -35,17 +61,21 @@ function mulai(sesi) {
     return;
   }
 
-  // MODE DEMO: salinan data, perubahan hanya selama halaman terbuka
-  const data = {
-    kategori: structuredClone(KATEGORI),
-    lokasi: structuredClone(LOKASI),
-    unit: structuredClone(UNIT),
-  };
+  // Data bersama semua panel Operator. Dimuat sekali; tiap panel memuat
+  // ulang bagiannya sendiri setelah menyimpan.
+  isi(panel, el("p", { class: "kosong", text: "Memuat pengaturan…" }));
+  const data = { kategori: [], lokasi: [], arsip: [], unit: null };
+  try {
+    await Promise.all([muatKategori(data), muatLokasi(data), muatPemakaian(data), muatUnit(data, sesi)]);
+  } catch (err) {
+    isi(panel, el("div", { class: "peringatan peringatan-bahaya", role: "alert" }, ikon("peringatan", 18), el("span", { text: pesanGalat(err, "Gagal memuat pengaturan.") })));
+    return;
+  }
 
   const BAGIAN = [
     { id: "kategori", label: "Kategori", ikon: "kategori", buat: () => panelKategori(data) },
     { id: "lokasi", label: "Lokasi fisik", ikon: "arsip", buat: () => panelLokasi(data) },
-    { id: "unit", label: "Profil unit", ikon: "info", buat: () => panelUnit(data) },
+    { id: "unit", label: "Profil unit", ikon: "info", buat: () => panelUnit(data, sesi) },
     { id: "password", label: "Ganti password", ikon: "kunci", buat: () => panelPassword(sesi) },
   ];
 
@@ -96,6 +126,34 @@ function mulai(sesi) {
 }
 
 // =====================================================================
+// Pemuat data (RLS: unit sendiri; Operator melihat semua arsip unit,
+// termasuk Rahasia & Tempat Sampah, jadi hitungan pemakaian lengkap)
+// =====================================================================
+async function muatKategori(data) {
+  data.kategori = await ambilKategori();
+}
+
+async function muatLokasi(data) {
+  data.lokasi = await ambilLokasi();
+}
+
+async function muatPemakaian(data) {
+  data.arsip = await ambilSemua(() =>
+    supabase.from("arsip").select("id, kategori_id, lokasi_id, dihapus_pada").order("id"),
+  );
+}
+
+async function muatUnit(data, sesi) {
+  const { data: unit, error } = await supabase
+    .from("unit")
+    .select("id, nama, jenjang, alamat")
+    .eq("id", sesi.unit_id)
+    .single();
+  if (error) throw error;
+  data.unit = unit;
+}
+
+// =====================================================================
 // Panel: Kategori
 // =====================================================================
 function panelKategori(data) {
@@ -121,7 +179,7 @@ function panelKategori(data) {
     daftar,
   );
 
-  const jumlahArsip = (id) => ARSIP.filter((a) => a.dihapus_pada === null && a.kategori_id === id).length;
+  const jumlahArsip = (id) => data.arsip.filter((a) => a.dihapus_pada === null && a.kategori_id === id).length;
   const anak = (id) => data.kategori.filter((k) => k.induk_id === id).sort((a, b) => a.urutan - b.urutan || a.nama.localeCompare(b.nama, "id"));
   const utama = () => anak(null);
 
@@ -227,19 +285,45 @@ function panelKategori(data) {
         );
         if (kembar) return "Sudah ada kategori dengan nama itu di tingkat yang sama.";
 
-        await jeda();
-        if (baru) {
-          data.kategori.push({ id: `k-baru-${Date.now()}`, unit_id: UNIT.id, nama: n, induk_id: indukId, aktif: true, urutan: u });
-        } else {
-          Object.assign(k, { nama: n, induk_id: indukId, urutan: u });
-        }
+        const { data: hasil, error } = baru
+          ? await supabase
+              .from("kategori")
+              .insert({ unit_id: sesi.unit_id, nama: n, induk_id: indukId, urutan: u })
+              .select("id")
+          : await supabase.from("kategori").update({ nama: n, induk_id: indukId, urutan: u }).eq("id", k.id).select("id");
+        if (error) return galat(error, "Kategori gagal disimpan.");
+        if (!hasil?.length) return "Kategori tidak ditemukan atau Anda tidak punya hak mengubahnya.";
         return null;
       },
     });
     if (ok) {
-      gambar();
-      toast(baru ? "Kategori ditambahkan (demo)." : "Kategori disimpan (demo).", "sukses");
+      await muatUlang();
+      toast(baru ? "Kategori ditambahkan." : "Kategori disimpan.", "sukses");
     }
+  }
+
+  async function muatUlang() {
+    try {
+      await muatKategori(data);
+    } catch (err) {
+      toast(pesanGalat(err, "Gagal memuat ulang kategori."), "bahaya");
+    }
+    gambar();
+  }
+
+  /** Ubah status aktif beberapa kategori sekaligus. Mengembalikan true bila berhasil. */
+  async function setAktif(ids, aktif) {
+    const { data: hasil, error } = await supabase.from("kategori").update({ aktif }).in("id", ids).select("id");
+    if (error) {
+      toast(galat(error, "Status kategori gagal diubah."), "bahaya");
+      return false;
+    }
+    if (hasil?.length !== ids.length) {
+      toast("Sebagian kategori gagal diubah. Muat ulang halaman.", "bahaya");
+      await muatUlang();
+      return false;
+    }
+    return true;
   }
 
   async function nonaktifkan(k) {
@@ -258,11 +342,9 @@ function panelKategori(data) {
       ),
     });
     if (!ya) return;
-    await jeda();
-    k.aktif = false;
-    for (const s of subAktif) s.aktif = false;
-    gambar();
-    toast("Kategori dinonaktifkan (demo).", "sukses");
+    if (!(await setAktif([k.id, ...subAktif.map((x) => x.id)], false))) return;
+    await muatUlang();
+    toast("Kategori dinonaktifkan.", "sukses");
   }
 
   async function aktifkan(k) {
@@ -271,13 +353,12 @@ function panelKategori(data) {
       toast(`Aktifkan dulu kategori utamanya (${induk.nama}).`, "bahaya");
       return;
     }
-    await jeda();
-    k.aktif = true;
-    gambar();
+    if (!(await setAktif([k.id], true))) return;
+    await muatUlang();
     toast(
       k.induk_id === null && anak(k.id).some((s) => !s.aktif)
         ? "Kategori diaktifkan. Sub-kategori yang nonaktif bisa diaktifkan satu per satu."
-        : "Kategori diaktifkan (demo).",
+        : "Kategori diaktifkan.",
       "sukses",
     );
   }
@@ -294,7 +375,7 @@ function panelLokasi(data) {
   const tombolTambah = el("button", { type: "button", class: "tombol tombol-primer tombol-kecil", on: { click: () => formLokasi(null) } }, ikon("tambah", 16), "Lokasi");
 
   // Termasuk arsip di Tempat Sampah: FK tetap menahan selama barisnya ada
-  const dipakai = (id) => ARSIP.filter((a) => a.lokasi_id === id).length;
+  const dipakai = (id) => data.arsip.filter((a) => a.lokasi_id === id).length;
 
   const kartu = el(
     "section",
@@ -386,16 +467,27 @@ function panelLokasi(data) {
           (x) => x.id !== l?.id && [x.lemari, x.rak, x.box].join("|").toLowerCase() === [v.lemari, v.rak, v.box].join("|").toLowerCase(),
         );
         if (kembar) return "Lokasi dengan lemari, rak, dan box yang sama sudah ada.";
-        await jeda();
-        if (l) Object.assign(l, v);
-        else data.lokasi.push({ id: `l-baru-${Date.now()}`, unit_id: UNIT.id, ...v });
+        const { data: hasil, error } = l
+          ? await supabase.from("lokasi_fisik").update(v).eq("id", l.id).select("id")
+          : await supabase.from("lokasi_fisik").insert({ unit_id: sesi.unit_id, ...v }).select("id");
+        if (error) return pesanGalat(error, "Lokasi gagal disimpan.");
+        if (!hasil?.length) return "Lokasi tidak ditemukan atau Anda tidak punya hak mengubahnya.";
         return null;
       },
     });
     if (ok) {
-      gambar();
-      toast(l ? "Lokasi disimpan (demo)." : "Lokasi ditambahkan (demo).", "sukses");
+      await muatUlang();
+      toast(l ? "Lokasi disimpan." : "Lokasi ditambahkan.", "sukses");
     }
+  }
+
+  async function muatUlang() {
+    try {
+      await Promise.all([muatLokasi(data), muatPemakaian(data)]);
+    } catch (err) {
+      toast(pesanGalat(err, "Gagal memuat ulang lokasi."), "bahaya");
+    }
+    gambar();
   }
 
   async function hapus(l) {
@@ -406,10 +498,20 @@ function panelLokasi(data) {
       bahaya: true,
     });
     if (!ya) return;
-    await jeda();
-    data.lokasi = data.lokasi.filter((x) => x.id !== l.id);
-    gambar();
-    toast("Lokasi dihapus (demo).", "sukses");
+    const { data: hasil, error } = await supabase.from("lokasi_fisik").delete().eq("id", l.id).select("id");
+    if (error) {
+      // 23503: masih dipakai arsip (FK restrict), termasuk arsip yang baru ditambahkan orang lain
+      toast(error.code === "23503" ? "Lokasi masih dipakai arsip, tidak bisa dihapus." : pesanGalat(error, "Lokasi gagal dihapus."), "bahaya");
+      await muatUlang();
+      return;
+    }
+    if (!hasil?.length) {
+      toast("Lokasi tidak ditemukan atau sudah dihapus.", "bahaya");
+      await muatUlang();
+      return;
+    }
+    await muatUlang();
+    toast("Lokasi dihapus.", "sukses");
   }
 
   gambar();
@@ -419,7 +521,7 @@ function panelLokasi(data) {
 // =====================================================================
 // Panel: Profil unit
 // =====================================================================
-function panelUnit(data) {
+function panelUnit(data, sesi) {
   const pesan = el("div", { class: "peringatan peringatan-bahaya", role: "alert", hidden: true });
   const nama = el("input", { id: idUnik("unit"), maxlength: 150, required: true, value: data.unit.nama });
   const alamat = el("textarea", { id: idUnik("unit"), maxlength: 500, rows: 3 });
@@ -446,13 +548,28 @@ function panelUnit(data) {
       return;
     }
     tombol.disabled = true;
-    await jeda();
+    const ubahan = { nama: n, alamat: alamat.value.trim() || null };
+    const { data: hasil, error } = await supabase.from("unit").update(ubahan).eq("id", sesi.unit_id).select("id");
     tombol.disabled = false;
-    Object.assign(data.unit, { nama: n, alamat: alamat.value.trim() || null });
-    toast("Profil unit disimpan (demo).", "sukses");
+    if (error || !hasil?.length) {
+      const teks = error ? pesanGalat(error, "Profil unit gagal disimpan.") : "Anda tidak punya hak mengubah profil unit.";
+      isi(pesan, ikon("peringatan", 18), el("span", { text: teks }));
+      pesan.hidden = false;
+      return;
+    }
+    Object.assign(data.unit, ubahan);
+    toast("Profil unit disimpan. Nama baru tampil di sidebar setelah halaman dimuat ulang.", "sukses");
   });
 
-  const terpakai = ARSIP.reduce((n, a) => n + (a.file_ukuran ?? 0), 0);
+  const teksKuota = el("dd", { text: "Menghitung…" });
+  ambilRingkasanPenyimpanan()
+    .then(({ totalByte }) => {
+      teksKuota.textContent = `${formatUkuran(totalByte)} dari ${formatUkuran(KUOTA_STORAGE)} terpakai`;
+    })
+    .catch((err) => {
+      console.error(err);
+      teksKuota.textContent = "Belum tersedia (jalankan 08-dashboard.sql)";
+    });
 
   return el(
     "div",
@@ -468,11 +585,11 @@ function panelUnit(data) {
         el("dt", { text: "Jenjang" }),
         el("dd", { text: data.unit.jenjang }),
         el("dt", { text: "Ukuran file maks." }),
-        el("dd", { text: formatUkuran(MAKS_UPLOAD) }),
+        el("dd", { text: formatUkuran(MAKS_BYTE) }),
         el("dt", { text: "Tipe file" }),
         el("dd", { text: "PDF, JPG, PNG, DOCX" }),
         el("dt", { text: "Kuota storage" }),
-        el("dd", { text: `${formatUkuran(terpakai)} dari ${formatUkuran(KUOTA_STORAGE)} terpakai` }),
+        teksKuota,
       ),
       el("p", { class: "kartu-isi catatan-kecil", text: "Batas ini dijaga oleh bucket storage dan database, jadi tidak bisa diubah dari halaman ini." }),
     ),
@@ -489,7 +606,8 @@ function panelPassword(sesi) {
       wadah,
       buatFormGantiPassword({
         sesi,
-        setelahBerhasil: () => toast("Password berhasil diganti (demo).", "sukses"),
+        // Sama seperti halaman Ganti Password: keluar lalu masuk dengan password baru
+        setelahBerhasil: () => keluar("password-diganti"),
       }),
     );
   pasang();
@@ -516,4 +634,3 @@ function tombolIkon(namaIkon, label, aksi, bahaya = false) {
   );
 }
 
-const jeda = () => new Promise((r) => setTimeout(r, 300));

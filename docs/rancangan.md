@@ -169,10 +169,10 @@ Rancangan ini menyelesaikan Tahap 1; keamanan database (Tahap 4–5) dikerjakan 
 
 **Catatan untuk Tahap 7–8** (dicatat saat Tahap 6)
 
-- **Edge Function khusus unduh** (`unduh-arsip`): front-end tidak membuat signed URL sendiri. Function memeriksa hak user lewat RLS (query arsip memakai JWT user), membuat signed URL berumur pendek (±60 detik) dengan service_role, lalu mencatat aksi `unduh` di Log dengan pelaku yang benar. Setelah itu, hak `select` file di storage untuk `authenticated` bisa diperketat agar link tidak bisa dibuat langsung dari browser.
+- ✅ **Edge Function khusus unduh** (dibuat di Tahap 7c dengan nama `unduh`, policy baca storage diperketat di `07-unduh.sql`): front-end tidak membuat signed URL sendiri. Function memeriksa hak user lewat RLS (query arsip memakai JWT user), membuat signed URL berumur pendek (±60 detik) dengan service_role, lalu mencatat aksi `unduh` di Log dengan pelaku yang benar. Setelah itu, hak `select` file di storage untuk `authenticated` bisa diperketat agar link tidak bisa dibuat langsung dari browser.
 - **Pembersihan file sisa upload (Operator)**: daftar file di bucket `arsip` unit sendiri yang tidak dipakai arsip mana pun (status `kosong`), lebih tua dari 24 jam, dengan tombol hapus. Policy hapus untuk Operator sudah ada di `03-storage.sql`.
-- **Log aksi Kelola User**: perubahan lewat Edge Function berjalan sebagai service_role, jadi pelakunya dicatat oleh Edge Function itu sendiri (bukan trigger biasa).
-- **Kuota penyimpanan di Dashboard**: Staf tidak bisa menjumlah ukuran file Rahasia lewat RLS, jadi angka kuota diambil dari fungsi/view khusus yang hanya mengembalikan total.
+- ✅ **Log aksi Kelola User** (Tahap 7d: `kelola-user` mencatat tambah/ubah/nonaktifkan/aktifkan/reset-password ke `log_aktivitas`, tabel `profiles`, tanpa password): perubahan lewat Edge Function berjalan sebagai service_role, jadi pelakunya dicatat oleh Edge Function itu sendiri (bukan trigger biasa).
+- ✅ **Kuota penyimpanan di Dashboard** (Tahap 7d: fungsi `ringkasan_penyimpanan()` di `08-dashboard.sql`): Staf tidak bisa menjumlah ukuran file Rahasia lewat RLS, jadi angka kuota diambil dari fungsi/view khusus yang hanya mengembalikan total.
 - ✅ **Mode demo dihapus** (Tahap 7a): bar pengganti peran, login demo, dan `data-contoh.js` dibuang; peran dibaca dari tabel `profiles` setiap halaman dimuat.
 - ✅ **CSP** (Tahap 7a): `connect-src` = `'self'` + domain proyek Supabase. Supabase JS disimpan di `assets/vendor/` (versi dikunci, hash dicek), jadi `script-src` tetap `'self'` tanpa CDN.
 
