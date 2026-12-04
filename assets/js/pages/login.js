@@ -2,8 +2,10 @@
 // Halaman Login (index.html)
 // =====================================================================
 
-import { el, ikon, pasangLihatPassword } from "../utils.js";
-import { ambilSesi, masuk, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
+import { el, ikon, pasangLihatPassword, tombolTema } from "../utils.js";
+import { supabase } from "../supabase.js";
+import { daftarPengumuman } from "../pengumuman.js";
+import { ambilSesi, masuk, catatLogin, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
 const param = new URLSearchParams(location.search);
 const next = param.get("next");
@@ -14,6 +16,8 @@ const inputPassword = document.getElementById("password");
 const tombolMasuk = document.getElementById("tombol-masuk");
 const pesan = document.getElementById("pesan-login");
 const info = document.getElementById("info-login");
+
+document.getElementById("login-alat").append(tombolTema());
 
 // Sudah login -> langsung ke tujuan (gagal koneksi: tetap tampilkan form)
 try {
@@ -31,6 +35,15 @@ if (kode && Object.hasOwn(PESAN_LOGIN, kode)) {
   info.replaceChildren(ikon("info", 18), el("span", { text: PESAN_LOGIN[kode] }));
   info.hidden = false;
 }
+
+// --- Pengumuman untuk halaman login (fungsi publik, hanya judul/isi/tipe) ---
+supabase
+  .rpc("pengumuman_login")
+  .then(({ data, error }) => {
+    if (error) return console.error(error);
+    const daftar = daftarPengumuman(Array.isArray(data) ? data : [], "Pengumuman sekolah");
+    if (daftar) document.getElementById("pengumuman-login").replaceChildren(daftar);
+  });
 
 // --- Tampilkan / sembunyikan password (komponen bersama) ---
 pasangLihatPassword(inputPassword);
@@ -58,6 +71,7 @@ form.addEventListener("submit", async (e) => {
   tombolMasuk.textContent = "Memeriksa…";
   try {
     const sesi = await masuk(email, password);
+    await catatLogin();
     location.replace(sesi.wajib_ganti_password ? "ganti-password.html" : tujuanSetelahLogin(next));
   } catch (err) {
     inputPassword.value = "";

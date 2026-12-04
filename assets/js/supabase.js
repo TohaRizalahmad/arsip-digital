@@ -32,6 +32,32 @@ export const supabase = lib.createClient(URL_SUPABASE, KUNCI_PUBLIK, {
   },
 });
 
+// Pesan dari server yang masih memakai istilah lama -> kalimat untuk
+// pengguna. Kode server tidak perlu diubah atau di-deploy ulang.
+const PESAN_SERVER = {
+  "Hanya Operator": "Hanya Master Admin yang bisa melakukan ini.",
+  "Unit harus punya minimal satu Operator aktif": "Sekolah harus punya minimal satu Master Admin aktif.",
+  "Peran tidak valid": "Role tidak valid.",
+  "Belum login": "Sesi Anda berakhir. Silakan masuk lagi.",
+  "Akun tidak aktif": "Akun Anda tidak aktif. Silakan hubungi Master Admin sekolah.",
+  "Ganti password sementara Anda terlebih dahulu": "Silakan ganti password sementara Anda terlebih dahulu.",
+  "User tidak ditemukan": "Pengguna tidak ditemukan.",
+  "ID user tidak valid": "Pengguna tidak ditemukan.",
+  "Aksi tidak dikenal": "Permintaan tidak dikenali. Muat ulang halaman lalu coba lagi.",
+  "Field tidak dikenal": "Permintaan tidak dikenali. Muat ulang halaman lalu coba lagi.",
+  "Mode tidak valid": "Permintaan tidak dikenali. Muat ulang halaman lalu coba lagi.",
+  "Format data tidak valid": "Isian tidak lengkap atau tidak sesuai. Periksa lagi lalu coba simpan.",
+  "Data terlalu besar": "Isian terlalu panjang.",
+  "Akun tidak punya email": "Akun ini tidak punya email.",
+};
+
+/** Ubah pesan server ke bahasa pengguna; tambahkan titik bila belum ada. */
+function rapikanPesan(teks) {
+  const t = teks.trim();
+  if (Object.hasOwn(PESAN_SERVER, t)) return PESAN_SERVER[t];
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}
+
 /**
  * Panggil Edge Function. Mengembalikan data JSON, atau melempar Error
  * yang pesannya aman ditampilkan (berasal dari GagalAman di server).
@@ -45,7 +71,7 @@ export async function panggilFungsi(nama, body) {
   if (error.name === "FunctionsHttpError" && error.context) {
     try {
       const isi = await error.context.json();
-      if (typeof isi?.error === "string" && isi.error.length <= 200) pesan = isi.error;
+      if (typeof isi?.error === "string" && isi.error.length <= 200) pesan = rapikanPesan(isi.error);
     } catch {
       /* body bukan JSON: pakai pesan umum */
     }

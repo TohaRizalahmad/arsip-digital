@@ -6,6 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Tambah Arsip · Arsip Digital</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <script src="assets/js/tema.js"></script>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/components.css">
 </head>
@@ -20,7 +22,7 @@
       <div class="kepala-halaman">
         <div>
           <h1 id="judul-halaman">Tambah Arsip</h1>
-          <p id="sub-halaman">Isi data arsip dan unggah file dokumennya.</p>
+          <p id="sub-halaman">Isi data arsip dan unggah file dokumennya. Kolom bertanda * wajib diisi.</p>
         </div>
         <a href="arsip.html" class="tombol tombol-sekunder" id="tombol-kembali">Kembali</a>
       </div>
@@ -36,35 +38,40 @@
 
             <div class="bidang">
               <label class="bidang-label wajib" for="judul">Judul arsip</label>
-              <input id="judul" name="judul" maxlength="300" required>
+              <input id="judul" name="judul" maxlength="300" required aria-describedby="bantu-judul">
+              <p class="bidang-bantuan" id="bantu-judul">Tulis singkat dan jelas, misalnya "SK Pembagian Tugas Mengajar 2025/2026".</p>
             </div>
 
             <div class="baris-bidang">
               <div class="bidang">
                 <label class="bidang-label" for="nomor">Nomor arsip / surat</label>
-                <input id="nomor" name="nomor" maxlength="100" placeholder="Kosongkan bila tidak ada">
+                <input id="nomor" name="nomor" maxlength="100" placeholder="Kosongkan bila tidak ada" aria-describedby="bantu-nomor">
+                <p class="bidang-bantuan" id="bantu-nomor">Nomor yang tertulis di surat/dokumen, misalnya 421/045/SMK-AF/2025.</p>
               </div>
               <div class="bidang">
                 <label class="bidang-label wajib" for="kategori">Kategori</label>
-                <select id="kategori" name="kategori" required></select>
+                <select id="kategori" name="kategori" required aria-describedby="bantu-kategori"></select>
+                <p class="bidang-bantuan" id="bantu-kategori">Jenis dokumen. Pilih sub-kategori bila ada yang lebih tepat.</p>
               </div>
             </div>
 
             <div class="baris-bidang">
               <div class="bidang">
                 <label class="bidang-label" for="tanggal">Tanggal dokumen</label>
-                <input id="tanggal" name="tanggal" type="date" min="1900-01-01" max="2100-12-31">
+                <input id="tanggal" name="tanggal" type="date" min="1900-01-01" max="2100-12-31" aria-describedby="bantu-tanggal">
+                <p class="bidang-bantuan" id="bantu-tanggal">Tanggal yang tertulis di dokumen, bukan tanggal hari ini.</p>
               </div>
               <div class="bidang">
                 <label class="bidang-label wajib" for="tahun">Tahun</label>
-                <input id="tahun" name="tahun" type="number" inputmode="numeric" min="1900" max="2100" required>
-                <p class="bidang-bantuan">Terisi otomatis dari tanggal dokumen.</p>
+                <input id="tahun" name="tahun" type="number" inputmode="numeric" min="1900" max="2100" required aria-describedby="bantu-tahun">
+                <p class="bidang-bantuan" id="bantu-tahun">Terisi otomatis dari tanggal dokumen.</p>
               </div>
             </div>
 
             <div class="bidang">
               <label class="bidang-label" for="asal">Asal / tujuan</label>
-              <input id="asal" name="asal" maxlength="300" placeholder="Contoh: Dinas Pendidikan Provinsi">
+              <input id="asal" name="asal" maxlength="300" placeholder="Contoh: Dinas Pendidikan Provinsi" aria-describedby="bantu-asal">
+              <p class="bidang-bantuan" id="bantu-asal">Pengirim surat masuk, atau penerima surat keluar.</p>
             </div>
 
             <div class="bidang">
@@ -82,10 +89,11 @@
               <div class="unggah" id="area-unggah">
                 <span class="ikon-unggah" id="ikon-unggah"></span>
                 <strong>Pilih file atau seret ke sini</strong>
-                <span>PDF, JPG, PNG, atau DOCX · maks 5 MB</span>
-                <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="pesan-file">
+                <span>PDF, JPG, PNG, atau DOCX · maksimal 5 MB</span>
+                <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="pesan-file bantu-file">
               </div>
               <p class="pesan-bidang" id="pesan-file" role="alert" hidden></p>
+              <p class="bidang-bantuan" id="bantu-file">Hasil pindai (scan) sebaiknya disimpan sebagai PDF. File lebih dari 5 MB perlu diperkecil dulu.</p>
               <div id="berkas-terpilih"></div>
             </div>
           </section>
@@ -94,11 +102,11 @@
             <div class="kartu-kepala"><h2 id="judul-sifat">Sifat &amp; lokasi</h2></div>
             <div class="kartu-isi">
               <label class="saklar bidang">
-                <input type="checkbox" id="rahasia" name="rahasia">
+                <input type="checkbox" id="rahasia" name="rahasia" aria-describedby="bantu-sifat">
                 <span class="saklar-jalur" aria-hidden="true"></span>
                 <span class="saklar-teks">
-                  <strong>Arsip Rahasia</strong>
-                  <span>Hanya Operator dan Kepala Sekolah yang bisa melihat dan mengunduh.</span>
+                  <strong>Arsip Privat</strong>
+                  <span id="bantu-sifat">Bila dinyalakan, hanya Master Admin dan Admin yang bisa melihat dan mengunduh. Bila dimatikan, arsip bersifat Umum dan bisa dilihat semua pengguna.</span>
                 </span>
               </label>
 
@@ -106,8 +114,8 @@
 
               <div class="bidang">
                 <label class="bidang-label" for="lokasi">Lokasi dokumen fisik</label>
-                <select id="lokasi" name="lokasi"></select>
-                <p class="bidang-bantuan">Tempat dokumen kertas aslinya disimpan.</p>
+                <select id="lokasi" name="lokasi" aria-describedby="bantu-lokasi"></select>
+                <p class="bidang-bantuan" id="bantu-lokasi">Lemari, rak, atau box tempat dokumen kertas aslinya disimpan. Boleh dikosongkan bila hanya ada file digital.</p>
               </div>
             </div>
           </section>

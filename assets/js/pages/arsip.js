@@ -10,7 +10,7 @@ import { wajibLogin, bisaUbahArsip, bisaHapusArsip, bisaLihatRahasia } from "../
 import { pasangLayout } from "../layout.js";
 import { supabase } from "../supabase.js";
 import { ambilKategori, petaKategori, pesanGalat, bersihkanCari, pindahkanKeSampah } from "../data.js";
-import { el, isi, ikon, formatAngka, paginasi, formatTanggal, isiPilihanKategori, konfirmasi, toast } from "../utils.js";
+import { el, isi, ikon, formatAngka, paginasi, formatTanggal, isiPilihanKategori, konfirmasi, toast, lencanaSifat, tampilanKosong } from "../utils.js";
 
 const PER_HALAMAN = 10;
 const KOLOM = "id, nomor_arsip, judul, kategori_id, tanggal_dokumen, asal_tujuan, rahasia, dibuat_oleh, dihapus_pada";
@@ -136,7 +136,29 @@ async function mulai(sesi) {
     }
 
     if (data.length === 0) {
-      barisPesan("Tidak ada arsip yang cocok dengan pencarian atau filter.");
+      const adaFilter = cari || fKategori.value || fTahun.value || fSifat.value;
+      isi(
+        tbody,
+        el(
+          "tr",
+          {},
+          el(
+            "td",
+            { colspan: 6 },
+            adaFilter
+              ? tampilanKosong({
+                  ikon: "cari",
+                  judul: "Arsip tidak ditemukan",
+                  pesan: "Coba kata kunci lain, atau klik Reset untuk menghapus semua filter.",
+                })
+              : tampilanKosong({
+                  judul: "Belum ada arsip",
+                  pesan: "Mulai dengan menyimpan dokumen pertama Anda.",
+                  aksi: el("a", { class: "tombol tombol-primer", href: "arsip-form.html" }, ikon("tambah", 18), "Tambah Arsip"),
+                }),
+          ),
+        ),
+      );
     } else {
       isi(tbody, data.map((a) => baris(a)));
     }
@@ -180,9 +202,7 @@ async function mulai(sesi) {
       el(
         "td",
         { class: "sel-nowrap", "data-label": "Sifat" },
-        a.rahasia
-          ? el("span", { class: "lencana lencana-rahasia" }, ikon("kunci", 12), "Rahasia")
-          : el("span", { class: "lencana lencana-abu", text: "Biasa" }),
+        lencanaSifat(a.rahasia),
       ),
       el(
         "td",
@@ -224,7 +244,7 @@ async function mulai(sesi) {
         {},
         "Arsip ",
         el("strong", { text: `“${a.judul}”` }),
-        " akan dipindahkan ke Tempat Sampah. Operator masih bisa memulihkannya.",
+        " akan dipindahkan ke Tempat Sampah. Master Admin masih bisa memulihkannya.",
       ),
       tombol: "Pindahkan ke Tempat Sampah",
       bahaya: true,

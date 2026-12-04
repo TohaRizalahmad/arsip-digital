@@ -29,13 +29,16 @@ export const HAK_HALAMAN = {
   sampah: ["operator"],
   pengaturan: SEMUA, // non-Operator hanya bagian ganti password
   "ganti-password": SEMUA,
+  bantuan: SEMUA,
+  pengumuman: ["operator"],
+  "laporan-bug": SEMUA,
 };
 
 const KOLOM_PROFIL = "id, unit_id, nama_lengkap, jabatan, peran, aktif, wajib_ganti_password, unit(nama)";
 
 // Pesan untuk halaman login (?pesan=...). Hanya kode dari daftar ini.
 export const PESAN_LOGIN = {
-  nonaktif: "Akun Anda tidak aktif. Hubungi Operator sekolah.",
+  nonaktif: "Akun Anda tidak aktif. Silakan hubungi Master Admin sekolah.",
   "password-diganti": "Password berhasil diganti. Silakan masuk dengan password baru.",
   "sesi-habis": "Sesi Anda berakhir. Silakan masuk lagi.",
 };
@@ -109,13 +112,43 @@ export async function masuk(email, password) {
   const sesi = await ambilSesi();
   if (!sesi) {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-    throw new Error("Akun belum siap dipakai. Hubungi Operator sekolah.");
+    throw new Error("Akun belum siap dipakai. Silakan hubungi Master Admin sekolah.");
   }
   if (!sesi.aktif) {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     throw new Error(PESAN_LOGIN.nonaktif);
   }
   return sesi;
+}
+
+/**
+ * Jenis perangkat untuk catatan login: "mobile" | "tablet" | "desktop".
+ * Ditebak dari browser, jadi bisa dipalsukan — hanya informasi.
+ * User-agent mentah TIDAK dikirim ke server.
+ */
+export function jenisPerangkat() {
+  const ua = navigator.userAgent || "";
+  if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return "tablet";
+  // iPadOS terbaru mengaku Mac; kenali dari layar sentuh
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return "tablet";
+  if (navigator.userAgentData?.mobile || /Mobi|iPhone|iPod|Android/i.test(ua)) return "mobile";
+  return "desktop";
+}
+
+/**
+ * Catat login ke Log Aktivitas (maks. 1 kali / 5 menit per user, dijaga
+ * database). Gagal mencatat tidak boleh menghalangi login, jadi galat
+ * hanya ke console dan ditunggu paling lama 3 detik.
+ */
+export async function catatLogin() {
+  try {
+    const panggil = supabase.rpc("catat_login", { p_perangkat: jenisPerangkat() }).then(({ error }) => {
+      if (error) console.error(error);
+    });
+    await Promise.race([panggil, new Promise((r) => setTimeout(r, 3000))]);
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 /** Keluar dari perangkat ini (sesi di server ikut dicabut), lalu ke halaman login. */

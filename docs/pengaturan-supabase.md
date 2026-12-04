@@ -50,6 +50,14 @@ Project Settings → Data API:
 - [ ] Bucket `arsip` dibuat lewat `03-storage.sql`, **jangan** diubah dari dashboard. Pastikan tetap **Private**, batas 5 MB, 4 tipe MIME.
 - [ ] Signed URL dibuat Edge Function `unduh` (60 detik, tercatat di Log). Setelah `07-unduh.sql`, browser tidak bisa lagi membuat signed URL sendiri untuk file arsip aktif.
 
+- [ ] Bucket `bug` (foto Laporkan Bug) dibuat lewat `15-laporan-bug.sql`, **jangan** diubah dari dashboard. Pastikan **Private**, batas 2 MB, hanya `image/jpeg` & `image/png`. Foto dibuka dengan link sementara 60 detik, hanya oleh pelapor dan Master Admin.
+
+## Pengumuman & Laporkan Bug (Batch 3)
+
+- Pengumuman yang dicentang **Tampilkan juga di halaman Masuk** bisa dibaca siapa saja tanpa login (lewat fungsi `pengumuman_login()`, hanya judul/isi/tipe). Tabel `pengumuman` sendiri tidak dibuka untuk `anon`.
+- Teks laporan bug dibaca semua pengguna aktif unit; foto hanya pelapor dan Master Admin. Status & hapus hanya Master Admin.
+- Bila menghapus laporan berhasil tetapi fotonya gagal terhapus, foto itu tidak lagi dipakai laporan mana pun dan masih boleh dihapus Master Admin lewat Storage API.
+
 ## Urutan menjalankan SQL
 
 Untuk database baru (misalnya arsip-prod), jalankan berurutan:
@@ -67,11 +75,21 @@ Untuk database baru (misalnya arsip-prod), jalankan berurutan:
 11. `10-file-sisa.sql` (fungsi `daftar_file_sisa()` & `catat_bersihkan_file()` untuk panel File sisa di Pengaturan, khusus Operator)
 12. `11-cabut-hak-sisa.sql` (cabut hak bawaan TRUNCATE, TRIGGER, REFERENCES dari `authenticated`; TRUNCATE melewati RLS)
 13. `12-indeks.sql` (indeks foreign key gabungan & indeks daftar arsip; tidak mengubah data)
-14. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
+14. `13-catat-login.sql` (fungsi `catat_login()` untuk log login + perangkat, maks. 1 per user per 5 menit; `login_perangkat_terakhir()` untuk kolom Perangkat di Kelola User)
+15. `14-pengumuman.sql` (tabel `pengumuman` + RLS, trigger log, fungsi publik `pengumuman_login()` untuk halaman Masuk)
+16. `15-laporan-bug.sql` (tabel `laporan_bug` + RLS, batas 10 laporan/hari, bucket privat `bug` untuk foto 2 MB JPG/PNG, trigger log)
+17. `16-cabut-rls-auto-enable.sql` (cabut hak panggil `rls_auto_enable()` dari publik; fungsi bawaan Supabase untuk "Enable RLS on new tables automatically". Sesudahnya uji: buat tabel di `public` dalam transaksi, cek `relrowsecurity = true`, lalu rollback)
+18. Buat **Operator pertama** secara manual (lihat catatan di akhir `04-trigger.sql`). Email dan nama asli **tidak** disimpan di repo.
 
 > ⚠️ **Folder `supabase/dev-only/` TIDAK BOLEH dijalankan di arsip-prod.** Isinya data contoh untuk uji (mis. `90-data-uji-dev.sql`: 80 arsip `UJI-` fiktif) yang dijalankan sebagai `postgres` sehingga melewati RLS, dan baris log-nya tidak bisa dihapus. File di folder itu bukan bagian dari urutan di atas; jangan disalin ke SQL Editor proyek produksi.
 
 File yang sudah pernah dijalankan tidak perlu dijalankan ulang. Perubahan tabel berikutnya dibuat sebagai file migrasi baru (`01c-...sql`, dst.), bukan dengan mengedit file lama.
+
+## Catatan login & perangkat (Batch 2)
+
+- Jenis perangkat (HP / Tablet / Komputer) **hanya informasi**. Nilainya ditebak browser, jadi bisa dipalsukan; jangan dipakai untuk keputusan keamanan.
+- Yang disimpan hanya `mobile` / `tablet` / `desktop`. User-agent mentah dan alamat IP **tidak** disimpan.
+- Login dicatat oleh halaman login setelah berhasil masuk. Orang yang masuk lewat API langsung bisa melewati pencatatan ini, jadi Log bukan bukti login yang lengkap. Waktu login resmi tetap dari Supabase Auth (kolom "Login terakhir" di Kelola User).
 
 ## Cek keamanan tabel `profiles`
 

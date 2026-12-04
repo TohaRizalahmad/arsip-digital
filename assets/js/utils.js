@@ -104,6 +104,20 @@ const IKON = {
   kembali: ["M19 12H5", "M11 18l-6-6 6-6"],
   "tab-baru": ["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14 21 3"],
   reset: ["M3 12a9 9 0 1 0 3-6.7", "M3 4v5h5"],
+  matahari: [
+    "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
+    "M12 2v2", "M12 20v2", "M4.93 4.93l1.41 1.41", "M17.66 17.66l1.41 1.41",
+    "M2 12h2", "M20 12h2", "M6.34 17.66l-1.41 1.41", "M19.07 4.93l-1.41 1.41",
+  ],
+  bulan: ["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
+  bantuan: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
+  panah: ["M9 18l6-6-6-6"],
+  pengumuman: ["M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13"],
+  bug: [
+    "M8 6V5a4 4 0 0 1 8 0v1", "M6 10a6 6 0 0 1 12 0v4a6 6 0 0 1-12 0z", "M12 10v10",
+    "M2 13h4", "M18 13h4", "M4 7l2.5 2", "M20 7l-2.5 2", "M4 20l2.5-2.5", "M20 20l-2.5-2.5",
+  ],
+  centang: ["M5 12l5 5L20 7"],
 };
 
 /** Ikon SVG sebagai elemen DOM. */
@@ -130,11 +144,34 @@ export function ikon(nama, ukuran = 20) {
 // ---------------------------------------------------------------------
 // Format
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// Label tampilan. Kode di database TETAP (operator/kepsek/staf, kolom
+// rahasia); yang berubah hanya teks di layar. Pakai fungsi di bawah,
+// jangan menulis label langsung di halaman.
+// ---------------------------------------------------------------------
 export const NAMA_PERAN = {
-  operator: "Operator",
-  kepsek: "Kepala Sekolah",
-  staf: "Staf",
+  operator: "Master Admin",
+  kepsek: "Admin",
+  staf: "User",
 };
+
+/** Label role untuk kode peran database; kode tak dikenal tampil apa adanya. */
+export function labelRole(kode) {
+  return Object.hasOwn(NAMA_PERAN, kode) ? NAMA_PERAN[kode] : String(kode ?? "");
+}
+
+/** Label sifat arsip dari kolom `rahasia` (boolean). */
+export const LABEL_SIFAT = { umum: "Umum", privat: "Privat" };
+export function labelSifat(rahasia) {
+  return rahasia ? LABEL_SIFAT.privat : LABEL_SIFAT.umum;
+}
+
+/** Lencana sifat arsip: Privat (merah + kunci) atau Umum (abu). */
+export function lencanaSifat(rahasia) {
+  return rahasia
+    ? el("span", { class: "lencana lencana-rahasia", title: "Hanya Master Admin dan Admin yang bisa membuka" }, ikon("kunci", 12), LABEL_SIFAT.privat)
+    : el("span", { class: "lencana lencana-abu", text: LABEL_SIFAT.umum });
+}
 
 const fmtTanggal = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
 const fmtTanggalPanjang = new Intl.DateTimeFormat("id-ID", {
@@ -488,7 +525,7 @@ export function isiPilihanKategori(select, pohon, { teksKosong = null, nilai = "
       el(
         "optgroup",
         { label: k.nama },
-        el("option", { value: k.id, text: `${k.nama} (umum)` }),
+        el("option", { value: k.id, text: `${k.nama} (kategori utama)` }),
         k.sub.map((s) => el("option", { value: s.id, text: s.nama })),
       ),
     ),
@@ -503,4 +540,58 @@ export function cekPassword(pw) {
     huruf: /[A-Za-z]/.test(pw),
     angka: /[0-9]/.test(pw),
   };
+}
+
+// ---------------------------------------------------------------------
+// Tema terang / gelap
+//   * Pilihan disimpan di localStorage "arsip-tema" ("terang" | "gelap").
+//   * Dipasang sebelum halaman tampil oleh assets/js/tema.js (script
+//     biasa di <head>, bukan inline, jadi CSP tetap 'self').
+//   * Tanpa pilihan: terang (bawaan), apa pun pengaturan perangkat.
+// ---------------------------------------------------------------------
+const KUNCI_TEMA = "arsip-tema";
+
+/** Tema yang sedang tampil: "gelap" atau "terang". */
+export function temaAktif() {
+  const pilih = document.documentElement.getAttribute("data-tema");
+  return pilih === "gelap" ? "gelap" : "terang";
+}
+
+function setTema(tema) {
+  document.documentElement.setAttribute("data-tema", tema);
+  try {
+    localStorage.setItem(KUNCI_TEMA, tema);
+  } catch {
+    /* penyimpanan diblokir: tema tetap berlaku sampai halaman ditutup */
+  }
+}
+
+/** Tombol pengalih tema (ikon bulan/matahari) dengan label yang jelas. */
+export function tombolTema(kelas = "tombol tombol-hantu tombol-ikon") {
+  const tombol = el("button", { type: "button", class: `${kelas} tombol-tema` });
+  const atur = () => {
+    const gelap = temaAktif() === "gelap";
+    const label = gelap ? "Ganti ke tampilan terang" : "Ganti ke tampilan gelap";
+    tombol.setAttribute("aria-label", label);
+    tombol.title = label;
+    isi(tombol, ikon(gelap ? "matahari" : "bulan", 20));
+  };
+  tombol.addEventListener("click", () => {
+    setTema(temaAktif() === "gelap" ? "terang" : "gelap");
+    atur();
+  });
+  atur();
+  return tombol;
+}
+
+/** Tampilan kosong yang menjelaskan langkah berikutnya. */
+export function tampilanKosong({ ikon: namaIkon = "arsip", judul, pesan, aksi = null }) {
+  return el(
+    "div",
+    { class: "kosong-besar" },
+    el("span", { class: "ikon-besar" }, ikon(namaIkon, 28)),
+    el("h2", { text: judul }),
+    pesan ? el("p", { text: pesan }) : null,
+    aksi,
+  );
 }

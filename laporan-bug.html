@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Laporkan Bug · Arsip Digital</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <script src="assets/js/tema.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app" data-halaman="laporan-bug">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Laporkan Bug</h1>
+          <p>Laporkan masalah atau error di aplikasi supaya bisa segera diperbaiki.</p>
+        </div>
+      </div>
+
+      <div class="grid-bug">
+        <section class="kartu" aria-labelledby="judul-form-bug">
+          <div class="kartu-kepala"><h2 id="judul-form-bug">Kirim laporan</h2></div>
+          <form id="form-bug" class="kartu-isi" novalidate>
+            <div id="pesan-bug" class="peringatan peringatan-bahaya" role="alert" hidden></div>
+
+            <div class="bidang">
+              <label class="bidang-label wajib" for="bug-judul">Judul singkat</label>
+              <input id="bug-judul" maxlength="150" required aria-describedby="bantu-bug-judul">
+              <p class="bidang-bantuan" id="bantu-bug-judul">Contoh: "Tombol Simpan tidak bisa diklik di Tambah Arsip".</p>
+            </div>
+
+            <div class="bidang">
+              <label class="bidang-label wajib" for="bug-deskripsi">Apa yang terjadi? <span class="hitung-karakter" id="hitung-bug">0/2000</span></label>
+              <textarea id="bug-deskripsi" maxlength="2000" rows="5" required aria-describedby="bantu-bug-deskripsi"></textarea>
+              <p class="bidang-bantuan" id="bantu-bug-deskripsi">Tulis langkah yang Anda lakukan, apa yang seharusnya terjadi, dan pesan yang muncul.</p>
+            </div>
+
+            <div class="bidang">
+              <label class="bidang-label" for="bug-halaman">Halaman</label>
+              <select id="bug-halaman" aria-describedby="bantu-bug-halaman"></select>
+              <p class="bidang-bantuan" id="bantu-bug-halaman">Halaman tempat masalah muncul. Boleh dikosongkan.</p>
+            </div>
+
+            <div class="bidang">
+              <label class="bidang-label" for="bug-foto">Tangkapan layar (opsional)</label>
+              <input type="file" id="bug-foto" accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-describedby="peringatan-foto bantu-bug-foto">
+              <p class="bidang-bantuan" id="bantu-bug-foto">JPG atau PNG, maksimal 2 MB. Hanya Anda dan Master Admin yang bisa melihat foto ini.</p>
+            </div>
+
+            <div class="peringatan peringatan-kuning" id="peringatan-foto" role="note">
+              <span><strong>Perhatian:</strong> jangan unggah screenshot yang berisi data Privat.</span>
+            </div>
+
+            <button type="submit" class="tombol tombol-primer" id="tombol-kirim-bug">Kirim laporan</button>
+          </form>
+        </section>
+
+        <section class="kartu" aria-labelledby="judul-daftar-bug">
+          <div class="kartu-kepala">
+            <h2 id="judul-daftar-bug">Daftar laporan</h2>
+            <select id="filter-status" aria-label="Saring status laporan">
+              <option value="">Semua status</option>
+              <option value="baru">Belum diperbaiki</option>
+              <option value="diperbaiki">Sudah diperbaiki</option>
+            </select>
+          </div>
+          <div id="daftar-bug" class="daftar-bug"></div>
+          <div class="kaki-tabel"><span id="info-bug"></span></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script src="assets/vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" defer></script>
+  <script type="module" src="assets/js/pages/laporan-bug.js"></script>
+</body>
+</html>

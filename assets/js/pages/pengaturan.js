@@ -80,7 +80,7 @@ async function mulai(sesi) {
   const BAGIAN = [
     { id: "kategori", label: "Kategori", ikon: "kategori", buat: () => panelKategori(data) },
     { id: "lokasi", label: "Lokasi fisik", ikon: "arsip", buat: () => panelLokasi(data) },
-    { id: "unit", label: "Profil unit", ikon: "info", buat: () => panelUnit(data, sesi) },
+    { id: "unit", label: "Profil sekolah", ikon: "info", buat: () => panelUnit(data, sesi) },
     { id: "file-sisa", label: "File sisa", ikon: "file", buat: () => panelFileSisa() },
     { id: "password", label: "Ganti password", ikon: "kunci", buat: () => panelPassword(sesi) },
   ];
@@ -538,9 +538,14 @@ function panelUnit(data, sesi) {
     "form",
     { class: "kartu-isi form-unit", novalidate: true },
     pesan,
-    el("div", { class: "bidang" }, el("label", { class: "bidang-label wajib", for: nama.id, text: "Nama unit" }), nama, el("p", { class: "bidang-bantuan", text: "Tampil di sidebar, judul laporan, dan hasil cetak." })),
+    el("div", { class: "bidang" }, el("label", { class: "bidang-label wajib", for: nama.id, text: "Nama sekolah" }), nama, el("p", { class: "bidang-bantuan", text: "Tampil di sidebar, judul laporan, dan hasil cetak." })),
     el("div", { class: "bidang" }, el("label", { class: "bidang-label", for: alamat.id, text: "Alamat" }), alamat),
-    el("div", { class: "bidang" }, el("span", { class: "bidang-label", text: "Logo" }), el("p", { class: "catatan-kecil", text: "Unggah logo menyusul di Tahap 8." })),
+    el(
+      "div",
+      { class: "bidang" },
+      el("span", { class: "bidang-label", text: "Logo" }),
+      el("div", { class: "logo-pratinjau" }, el("img", { src: "assets/img/logo-smk.png", alt: "Logo sekolah saat ini", width: "56", height: "56" }), el("p", { class: "catatan-kecil", text: "Untuk mengganti logo, hubungi pengembang aplikasi." })),
+    ),
     tombol,
   );
 
@@ -549,7 +554,7 @@ function panelUnit(data, sesi) {
     pesan.hidden = true;
     const n = nama.value.trim();
     if (!n) {
-      isi(pesan, ikon("peringatan", 18), el("span", { text: "Nama unit wajib diisi." }));
+      isi(pesan, ikon("peringatan", 18), el("span", { text: "Nama sekolah wajib diisi." }));
       pesan.hidden = false;
       return;
     }
@@ -558,13 +563,13 @@ function panelUnit(data, sesi) {
     const { data: hasil, error } = await supabase.from("unit").update(ubahan).eq("id", sesi.unit_id).select("id");
     tombol.disabled = false;
     if (error || !hasil?.length) {
-      const teks = error ? pesanGalat(error, "Profil unit gagal disimpan.") : "Anda tidak punya hak mengubah profil unit.";
+      const teks = error ? pesanGalat(error, "Profil sekolah gagal disimpan.") : "Anda tidak punya hak mengubah profil sekolah.";
       isi(pesan, ikon("peringatan", 18), el("span", { text: teks }));
       pesan.hidden = false;
       return;
     }
     Object.assign(data.unit, ubahan);
-    toast("Profil unit disimpan. Nama baru tampil di sidebar setelah halaman dimuat ulang.", "sukses");
+    toast("Profil sekolah berhasil disimpan. Nama baru tampil setelah halaman dimuat ulang.", "sukses");
   });
 
   const teksKuota = el("dd", { text: "Menghitung…" });
@@ -574,13 +579,13 @@ function panelUnit(data, sesi) {
     })
     .catch((err) => {
       console.error(err);
-      teksKuota.textContent = "Belum tersedia (jalankan 08-dashboard.sql)";
+      teksKuota.textContent = "Belum bisa dihitung. Coba muat ulang halaman.";
     });
 
   return el(
     "div",
     { class: "grid-dua grid-pengaturan" },
-    el("section", { class: "kartu", "aria-labelledby": "judul-unit" }, el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-unit", text: "Profil unit" })), form),
+    el("section", { class: "kartu", "aria-labelledby": "judul-unit" }, el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-unit", text: "Profil sekolah" })), form),
     el(
       "section",
       { class: "kartu", "aria-labelledby": "judul-batas" },
@@ -594,10 +599,10 @@ function panelUnit(data, sesi) {
         el("dd", { text: formatUkuran(MAKS_BYTE) }),
         el("dt", { text: "Tipe file" }),
         el("dd", { text: "PDF, JPG, PNG, DOCX" }),
-        el("dt", { text: "Kuota storage" }),
+        el("dt", { text: "Kuota penyimpanan" }),
         teksKuota,
       ),
-      el("p", { class: "kartu-isi catatan-kecil", text: "Batas ini dijaga oleh bucket storage dan database, jadi tidak bisa diubah dari halaman ini." }),
+      el("p", { class: "kartu-isi catatan-kecil", text: "Batas ini berlaku untuk semua pengguna dan tidak bisa diubah dari halaman ini." }),
     ),
   );
 }
@@ -690,7 +695,7 @@ function panelFileSisa() {
     if (error) {
       daftar = [];
       gambar();
-      pesan(pesanGalat(error, "Gagal memeriksa file sisa (jalankan 10-file-sisa.sql)."));
+      pesan(pesanGalat(error, "Gagal memeriksa file sisa. Coba muat ulang."));
       return;
     }
     daftar = Array.isArray(data) ? data : [];

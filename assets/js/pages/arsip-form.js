@@ -137,7 +137,7 @@ async function mulai(sesi, id) {
       "span",
       {},
       el("strong", { text: "Perhatian: " }),
-      "setelah disimpan sebagai Rahasia, Anda (Staf) tidak bisa lagi melihat, membuka, atau mengubah arsip ini. Hanya Operator dan Kepala Sekolah yang bisa.",
+      "setelah disimpan sebagai Privat, Anda tidak bisa lagi melihat, membuka, atau mengubah arsip ini. Hanya Master Admin dan Admin yang bisa.",
     ),
   );
   const cekRahasia = () => {
@@ -228,9 +228,9 @@ async function mulai(sesi, id) {
     // Staf menyimpan arsip Rahasia -> konfirmasi sekali lagi
     if (sesi.peran === "staf" && f("rahasia").checked) {
       const ya = await konfirmasi({
-        judul: "Simpan sebagai Rahasia?",
+        judul: "Simpan sebagai Privat?",
         pesan: "Setelah disimpan, Anda tidak bisa lagi melihat atau membuka arsip ini. Pastikan data dan file sudah benar.",
-        tombol: "Ya, simpan sebagai Rahasia",
+        tombol: "Ya, simpan sebagai Privat",
         bahaya: true,
       });
       if (!ya) return;
@@ -310,7 +310,7 @@ async function mulai(sesi, id) {
     // Edit dengan file baru: file lama tidak dipakai lagi
     if (lama?.file_path && pathBaru) await hapusFile(lama.file_path);
 
-    simpanPesanKilat(lama ? "Perubahan arsip disimpan." : "Arsip baru disimpan.");
+    simpanPesanKilat(lama ? "Perubahan arsip berhasil disimpan." : "Arsip baru berhasil disimpan.");
     location.assign(bisaDibacaLagi && idTersimpan ? `arsip-detail.html?id=${encodeURIComponent(idTersimpan)}` : "arsip.html");
   });
 }

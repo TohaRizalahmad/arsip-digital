@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Bantuan · Arsip Digital</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <script src="assets/js/tema.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app" data-halaman="bantuan">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Bantuan</h1>
+          <p>Panduan singkat memakai aplikasi dan jawaban atas pertanyaan yang sering diajukan.</p>
+        </div>
+      </div>
+
+      <div class="grid-bantuan">
+        <section class="kartu" aria-labelledby="judul-panduan">
+          <div class="kartu-kepala"><h2 id="judul-panduan">Panduan per fitur</h2></div>
+          <div class="kartu-isi daftar-lipat" id="daftar-panduan"></div>
+        </section>
+
+        <section class="kartu" aria-labelledby="judul-tanya">
+          <div class="kartu-kepala"><h2 id="judul-tanya">Pertanyaan yang sering diajukan</h2></div>
+          <div class="kartu-isi daftar-lipat" id="daftar-tanya"></div>
+        </section>
+      </div>
+
+      <section class="kartu kartu-jarak" aria-labelledby="judul-role">
+        <div class="kartu-kepala"><h2 id="judul-role">Role pengguna</h2></div>
+        <div class="kartu-isi">
+          <p class="teks-sedang" id="role-anda"></p>
+          <dl class="info-daftar" id="daftar-role"></dl>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script src="assets/vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" defer></script>
+  <script type="module" src="assets/js/pages/bantuan.js"></script>
+</body>
+</html>

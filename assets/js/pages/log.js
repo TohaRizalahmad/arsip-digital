@@ -14,7 +14,7 @@
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
 import { supabase } from "../supabase.js";
-import { PILIHAN_AKSI, ambilProfilUnit, bersihkanCari, labelAksi, pesanGalat } from "../data.js";
+import { PILIHAN_AKSI, ambilProfilUnit, bersihkanCari, labelAksi, labelPerangkat, pesanGalat } from "../data.js";
 import { el, isi, ikon, formatAngka, formatWaktu, paginasi, NAMA_PERAN } from "../utils.js";
 
 const PER_HALAMAN = 15;
@@ -195,7 +195,10 @@ async function mulai() {
 
   function isiData(l) {
     const d = l.detail && typeof l.detail === "object" ? l.detail : {};
-    if (l.aksi === "login") return el("span", { class: "sel-sub", text: "Masuk ke aplikasi" });
+    if (l.aksi === "login") {
+      const perangkat = labelPerangkat(d.perangkat);
+      return el("span", { class: "sel-sub", text: perangkat ? `Masuk ke aplikasi · ${perangkat}` : "Masuk ke aplikasi" });
+    }
 
     // Kelola User (dicatat Edge Function kelola-user)
     if (l.tabel === "profiles") {
@@ -207,9 +210,25 @@ async function mulai() {
           .map((k) => `${NAMA_KOLOM[k] ?? k}: ${teksNilai(k, d.sebelum?.[k])} → ${teksNilai(k, d.sesudah[k])}`)
           .join("; ");
       } else if (d.aksi_user === "buat" && typeof d.peran === "string") {
-        sub = `Peran: ${teksNilai("peran", d.peran)}`;
+        sub = `Role: ${teksNilai("peran", d.peran)}`;
       }
       return el("div", {}, el("span", { text: `User: ${nama}` }), sub ? el("span", { class: "sel-sub", text: sub }) : null);
+    }
+
+    // Pengumuman & laporan bug (dicatat trigger)
+    if (l.tabel === "pengumuman" || l.tabel === "laporan_bug") {
+      const judul = typeof d.judul === "string" ? d.judul : "—";
+      const jenis = l.tabel === "pengumuman" ? "Pengumuman" : "Laporan bug";
+      let sub = null;
+      if (l.tabel === "laporan_bug" && l.aksi === "ubah") sub = d.status === "diperbaiki" ? "Ditandai sudah diperbaiki" : "Dibuka lagi";
+      if (l.tabel === "pengumuman" && d.tampil_di_login === true) sub = "Tampil di halaman Masuk";
+      return el(
+        "div",
+        {},
+        // Halaman Pengumuman khusus Master Admin, jadi hanya laporan bug yang ditautkan
+        l.tabel === "laporan_bug" && l.aksi !== "hapus" ? el("a", { href: "laporan-bug.html", text: `${jenis}: ${judul}` }) : el("span", { text: `${jenis}: ${judul}` }),
+        sub ? el("span", { class: "sel-sub", text: sub }) : null,
+      );
     }
 
     // Pembersihan file sisa (dicatat fungsi catat_bersihkan_file)

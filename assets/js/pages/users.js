@@ -25,7 +25,8 @@ import {
   toast,
   NAMA_PERAN,
 } from "../utils.js";
-import { panggilFungsi } from "../supabase.js";
+import { supabase, panggilFungsi } from "../supabase.js";
+import { labelPerangkat } from "../data.js";
 
 const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PERAN_LENCANA = { operator: "", kepsek: "lencana-biru", staf: "lencana-abu" };
@@ -39,6 +40,7 @@ if (sesi) {
 
 async function mulai(sesi) {
   let daftar = [];
+  let perangkat = new Map(); // user_id -> { waktu, perangkat }
   const tbody = document.getElementById("tabel-user");
   const info = document.getElementById("info-user");
 
@@ -49,13 +51,13 @@ async function mulai(sesi) {
   const operatorAktif = () => daftar.filter((u) => u.peran === "operator" && u.aktif);
 
   function barisPesan(teks) {
-    isi(tbody, el("tr", {}, el("td", { colspan: 6, class: "kosong", text: teks })));
+    isi(tbody, el("tr", {}, el("td", { colspan: 7, class: "kosong", text: teks })));
   }
 
   /** Ambil ulang daftar dari server. false bila gagal (pesan sudah tampil). */
   async function muat() {
     try {
-      const hasil = await panggilFungsi("kelola-user", { aksi: "daftar" });
+      const [hasil] = await Promise.all([panggilFungsi("kelola-user", { aksi: "daftar" }), muatPerangkat()]);
       if (!Array.isArray(hasil?.users)) throw new Error("Data user tidak valid.");
       daftar = hasil.users;
       gambar();
@@ -66,6 +68,17 @@ async function mulai(sesi) {
       info.textContent = "";
       return false;
     }
+  }
+
+  /** Perangkat login terakhir (informasi saja). Gagal -> kolom berisi "—". */
+  async function muatPerangkat() {
+    const { data, error } = await supabase.rpc("login_perangkat_terakhir");
+    if (error) {
+      console.error(error);
+      perangkat = new Map();
+      return;
+    }
+    perangkat = new Map((data ?? []).map((r) => [r.user_id, r]));
   }
 
   /** Jalankan aksi di server, lalu muat ulang daftar. Mengembalikan hasil atau null. */
@@ -89,7 +102,7 @@ async function mulai(sesi) {
 
     const aktif = daftar.filter((u) => u.aktif).length;
     info.textContent =
-      `${formatAngka(daftar.length)} user · ${formatAngka(aktif)} aktif · ${formatAngka(operatorAktif().length)} Operator aktif`;
+      `${formatAngka(daftar.length)} user · ${formatAngka(aktif)} aktif · ${formatAngka(operatorAktif().length)} Master Admin aktif`;
 
     // Rancangan: minimal 2 Operator (dijaga secara prosedur)
     const peringatan = document.getElementById("peringatan-operator");
@@ -98,7 +111,7 @@ async function mulai(sesi) {
         peringatan,
         ikon("peringatan", 18),
         el("span", {
-          text: "Hanya ada satu Operator aktif. Tambahkan Operator kedua (misalnya Kepala TU) supaya sistem tidak terkunci bila satu akun bermasalah.",
+          text: "Hanya ada satu Master Admin aktif. Sebaiknya tambahkan Master Admin kedua (misalnya Kepala TU) supaya aplikasi tetap bisa dikelola bila satu akun bermasalah.",
         }),
       );
       peringatan.hidden = false;
@@ -122,7 +135,7 @@ async function mulai(sesi) {
         el("span", { class: "sel-sub", text: u.email ?? "—" }),
       ),
       el("td", { "data-label": "Jabatan", text: u.jabatan ?? "—" }),
-      el("td", { class: "sel-nowrap", "data-label": "Peran" }, el("span", { class: `lencana ${PERAN_LENCANA[u.peran] ?? "lencana-abu"}`, text: NAMA_PERAN[u.peran] ?? u.peran })),
+      el("td", { class: "sel-nowrap", "data-label": "Role" }, el("span", { class: `lencana ${PERAN_LENCANA[u.peran] ?? "lencana-abu"}`, text: NAMA_PERAN[u.peran] ?? u.peran })),
       el(
         "td",
         { "data-label": "Status" },
@@ -136,6 +149,7 @@ async function mulai(sesi) {
         ),
       ),
       el("td", { class: "sel-tanggal", "data-label": "Login terakhir", text: login ? formatWaktu(login) : "Belum pernah" }),
+      el("td", { class: "sel-nowrap", "data-label": "Perangkat" }, selPerangkat(u.id)),
       el(
         "td",
         { class: "sel-aksi" },
@@ -154,6 +168,13 @@ async function mulai(sesi) {
             ),
       ),
     );
+  }
+
+  function selPerangkat(id) {
+    const p = perangkat.get(id);
+    const label = labelPerangkat(p?.perangkat);
+    if (!label) return el("span", { class: "sel-sub", text: "—" });
+    return el("span", { title: `Login tercatat ${formatWaktu(p.waktu)}. Jenis perangkat hanya perkiraan.`, text: label });
   }
 
   // -------------------------------------------------------------------
@@ -205,7 +226,7 @@ async function mulai(sesi) {
         if (!nama) return "Nama lengkap wajib diisi.";
         const peranBaru = f.peran.input.value;
         if (u.peran === "operator" && peranBaru !== "operator" && operatorAktif().length <= 1) {
-          return "Unit harus punya minimal satu Operator aktif.";
+          return "Sekolah harus punya minimal satu Master Admin aktif.";
         }
         const jabatan = f.jabatan.input.value.trim();
         const body = { aksi: "ubah", id: u.id };
@@ -251,7 +272,7 @@ async function mulai(sesi) {
 
   async function nonaktifkan(u) {
     if (u.peran === "operator" && operatorAktif().length <= 1) {
-      toast("Tidak bisa: unit harus punya minimal satu Operator aktif.", "bahaya");
+      toast("Tidak bisa: sekolah harus punya minimal satu Master Admin aktif.", "bahaya");
       return;
     }
     const ya = await konfirmasi({
@@ -315,7 +336,7 @@ function bidangUser(u = null) {
     email: bidang("Email", el("input", { type: "email", maxlength: 254, autocomplete: "off", required: true }), true, "Dipakai untuk login. Tidak bisa diubah setelah dibuat."),
     nama: bidang("Nama lengkap", el("input", { maxlength: 150, required: true, value: u?.nama_lengkap ?? "" }), true),
     jabatan: bidang("Jabatan", el("input", { maxlength: 100, value: u?.jabatan ?? "", placeholder: "Contoh: Staf TU" })),
-    peran: bidang("Peran", peran, true, "Staf tidak bisa melihat arsip Rahasia. Kepala Sekolah bisa melihat semua arsip."),
+    peran: bidang("Role", peran, true, "User tidak bisa melihat arsip Privat. Admin bisa melihat semua arsip. Master Admin juga mengelola pengguna dan pengaturan."),
   };
 }
 

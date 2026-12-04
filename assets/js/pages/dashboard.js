@@ -8,10 +8,11 @@
 // =====================================================================
 
 import { wajibLogin } from "../auth.js";
+import { daftarPengumuman, sedangBerlaku } from "../pengumuman.js";
 import { pasangLayout } from "../layout.js";
 import { supabase } from "../supabase.js";
 import { KUOTA_STORAGE, ambilKategori, ambilRingkasanPenyimpanan, ambilSemua, petaKategori, pesanGalat } from "../data.js";
-import { el, ikon, kartuStatistik, formatAngka, formatTanggal, formatTanggalPanjang, formatUkuran } from "../utils.js";
+import { el, ikon, kartuStatistik, formatAngka, formatTanggal, formatTanggalPanjang, formatUkuran, lencanaSifat, tampilanKosong } from "../utils.js";
 const sesi = await wajibLogin("dashboard");
 
 if (sesi) {
@@ -29,6 +30,8 @@ async function tampilkan(sesi) {
     document.getElementById("pesan-ditolak").hidden = false;
     history.replaceState(null, "", "dashboard.html");
   }
+
+  muatPengumuman();
 
   const tahunIni = new Date().getFullYear();
   const statistik = document.getElementById("statistik");
@@ -133,10 +136,41 @@ async function tampilkan(sesi) {
 
   // --- Arsip terbaru ---
   if (terbaru.length === 0) {
-    tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: "Belum ada arsip." })));
+    tbody.replaceChildren(
+      el(
+        "tr",
+        {},
+        el(
+          "td",
+          { colspan: 4 },
+          tampilanKosong({
+            judul: "Belum ada arsip",
+            pesan: "Simpan dokumen pertama Anda lewat tombol Tambah Arsip.",
+            aksi: el("a", { class: "tombol tombol-primer", href: "arsip-form.html" }, ikon("tambah", 18), "Tambah Arsip"),
+          }),
+        ),
+      ),
+    );
   } else {
     tbody.replaceChildren(...terbaru.map((a) => barisArsip(a, kat)));
   }
+}
+
+/** Pengumuman aktif unit ini (maks. 3). Gagal dimuat -> tidak tampil. */
+async function muatPengumuman() {
+  const { data, error } = await supabase
+    .from("pengumuman")
+    .select("id, judul, isi, tipe, aktif, mulai, selesai")
+    .eq("aktif", true)
+    .order("dibuat_pada", { ascending: false })
+    .limit(20);
+  if (error) {
+    console.error(error);
+    return;
+  }
+  const berlaku = (data ?? []).filter((p) => sedangBerlaku(p)).slice(0, 3);
+  const daftar = daftarPengumuman(berlaku);
+  if (daftar) document.getElementById("wadah-pengumuman").replaceChildren(daftar);
 }
 
 function kartuKuota(ringkasan) {
@@ -202,9 +236,7 @@ function barisArsip(a, kat) {
     el(
       "td",
       { class: "sel-nowrap", "data-label": "Sifat" },
-      a.rahasia
-        ? el("span", { class: "lencana lencana-rahasia" }, ikon("kunci", 12), "Rahasia")
-        : el("span", { class: "lencana lencana-abu", text: "Biasa" }),
+      lencanaSifat(a.rahasia),
     ),
   );
 }

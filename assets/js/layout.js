@@ -5,8 +5,9 @@
 // tetap RLS di database.
 // =====================================================================
 
-import { el, isi, ikon, inisial, NAMA_PERAN, tampilkanPesanKilat } from "./utils.js";
+import { el, isi, ikon, inisial, labelRole, tampilkanPesanKilat, tombolTema, idUnik } from "./utils.js";
 import { bolehBuka, keluar } from "./auth.js";
+import { BANTUAN_HALAMAN, untukPeran } from "./bantuan-isi.js";
 
 const MENU = [
   {
@@ -29,7 +30,15 @@ const MENU = [
     item: [
       { id: "users", label: "Kelola User", ikon: "users" },
       { id: "sampah", label: "Tempat Sampah", ikon: "sampah" },
+      { id: "pengumuman", label: "Pengumuman", ikon: "pengumuman" },
       { id: "pengaturan", label: "Pengaturan", ikon: "pengaturan" },
+    ],
+  },
+  {
+    grup: "Lainnya",
+    item: [
+      { id: "laporan-bug", label: "Laporkan Bug", ikon: "bug" },
+      { id: "bantuan", label: "Bantuan", ikon: "bantuan" },
     ],
   },
 ];
@@ -43,6 +52,7 @@ const MENU = [
 export function pasangLayout(sesi, { halaman, judul }) {
   buatSidebar(sesi, halaman);
   buatTopbar(sesi, judul);
+  pasangBantuan(halaman, sesi.peran);
   document.title = `${judul} · Arsip Digital`;
   document.body.classList.add("siap");
   tampilkanPesanKilat();
@@ -77,7 +87,7 @@ function buatSidebar(sesi, halamanAktif) {
     el(
       "div",
       { class: "sidebar-brand" },
-      el("span", { class: "logo-kotak" }, ikon("arsip", 20)),
+      el("img", { class: "logo-gambar", src: "assets/img/logo-smk.png", alt: "", width: "40", height: "40" }),
       el("div", {}, el("strong", { text: "E-Arsip" }), el("small", { text: sesi.unit_nama ?? "Arsip Digital" })),
     ),
     nav,
@@ -130,7 +140,7 @@ function buatTopbar(sesi, judul) {
       "div",
       { class: "pengguna-info" },
       el("strong", { text: sesi.nama_lengkap }),
-      el("span", { text: NAMA_PERAN[sesi.peran] }),
+      el("span", { text: labelRole(sesi.peran) }),
     ),
     el(
       "button",
@@ -149,6 +159,61 @@ function buatTopbar(sesi, judul) {
     topbar,
     tombolMenu,
     el("div", { class: "topbar-judul", text: judul }),
+    tombolTema(),
     pengguna,
   );
+}
+
+// ---------------------------------------------------------------------
+// Bantuan per halaman: tombol "Bantuan" di kepala halaman membuka panel
+// langkah-langkah yang sesuai role. Halaman yang kepalanya dibuat
+// belakangan (detail arsip) memanggil pasangBantuan() sendiri.
+// ---------------------------------------------------------------------
+export function pasangBantuan(halaman, peran) {
+  const data = BANTUAN_HALAMAN[halaman];
+  const kepala = document.querySelector(".kepala-halaman");
+  if (!data || !kepala || kepala.querySelector(".tombol-bantuan")) return;
+
+  const langkah = data.langkah.filter((b) => untukPeran(b, peran));
+  const idPanel = idUnik("bantuan");
+
+  const panel = el(
+    "section",
+    { class: "panel-bantuan", id: idPanel, hidden: true, "aria-label": "Bantuan halaman ini" },
+    el("h2", { text: "Cara memakai halaman ini" }),
+    el("ol", {}, langkah.map((b) => el("li", { text: b.teks }))),
+    halaman === "bantuan"
+      ? null
+      : el("p", { class: "teks-kecil" }, "Panduan lengkap dan tanya jawab ada di halaman ", el("a", { href: "bantuan.html", text: "Bantuan" }), "."),
+  );
+
+  const tombol = el(
+    "button",
+    {
+      type: "button",
+      class: "tombol tombol-sekunder tombol-bantuan",
+      "aria-expanded": "false",
+      "aria-controls": idPanel,
+      title: "Tampilkan petunjuk halaman ini",
+      on: {
+        click: () => {
+          const buka = panel.hidden;
+          panel.hidden = !buka;
+          tombol.setAttribute("aria-expanded", String(buka));
+        },
+      },
+    },
+    ikon("bantuan", 18),
+    el("span", { text: "Bantuan" }),
+  );
+
+  // Taruh di grup tombol kepala halaman (buat bila belum ada)
+  let aksi = kepala.querySelector(".aksi-kepala");
+  if (!aksi) {
+    aksi = el("div", { class: "aksi-kepala" });
+    for (const anak of [...kepala.children].slice(1)) aksi.append(anak);
+    kepala.append(aksi);
+  }
+  aksi.prepend(tombol);
+  kepala.after(panel);
 }

@@ -6,6 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Masuk · Arsip Digital SMK Al Falah</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <script src="assets/js/tema.js"></script>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/components.css">
 </head>
@@ -13,9 +15,7 @@
   <main class="login">
     <section class="login-brand" aria-label="Tentang aplikasi">
       <div class="merek">
-        <span class="logo-kotak">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        </span>
+        <img class="logo-gambar" src="assets/img/logo-smk.png" alt="" width="44" height="44">
         <div>
           <strong>E-Arsip</strong>
           <small>SMK Al Falah Rumbia</small>
@@ -24,7 +24,7 @@
 
       <div>
         <h2>Arsip sekolah tersimpan rapi, aman, dan mudah ditemukan.</h2>
-        <p class="lead">Simpan surat, SK, data siswa, dan dokumen keuangan di satu tempat. Akses diatur sesuai peran masing-masing.</p>
+        <p class="lead">Simpan surat, SK, data siswa, dan dokumen keuangan di satu tempat. Setiap pengguna hanya bisa membuka arsip sesuai haknya.</p>
         <ul class="login-fitur">
           <li>
             <span class="ikon-bulat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z"/><path d="M21 21l-4.35-4.35"/></svg></span>
@@ -32,11 +32,11 @@
           </li>
           <li>
             <span class="ikon-bulat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-            Arsip Rahasia hanya untuk yang berhak
+            Arsip Privat hanya bisa dibuka pimpinan sekolah
           </li>
           <li>
             <span class="ikon-bulat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/><path d="M12 7v5l3 2"/></svg></span>
-            Setiap perubahan tercatat di log aktivitas
+            Setiap perubahan tercatat otomatis
           </li>
         </ul>
       </div>
@@ -44,11 +44,13 @@
       <p class="kaki">© SMK Al Falah Rumbia · Arsip Digital</p>
     </section>
 
-    <section class="login-form-wrap">
+    <section class="login-form-wrap" id="wadah-form">
+      <div class="login-alat" id="login-alat"></div>
       <form id="form-login" class="kartu login-kartu" novalidate>
         <h1>Masuk</h1>
-        <p class="sub">Gunakan akun yang diberikan Operator sekolah.</p>
+        <p class="sub">Gunakan akun yang diberikan Master Admin sekolah.</p>
 
+        <div id="pengumuman-login"></div>
         <div id="info-login" class="peringatan peringatan-info" role="status" hidden></div>
         <div id="pesan-login" class="peringatan peringatan-bahaya" role="alert" hidden></div>
 
@@ -66,7 +68,7 @@
 
         <button type="submit" id="tombol-masuk" class="tombol tombol-primer tombol-penuh">Masuk</button>
 
-        <p class="teks-kecil">Lupa password? Hubungi Operator sekolah untuk reset.</p>
+        <p class="teks-kecil">Lupa password? Hubungi Master Admin sekolah untuk dibuatkan password sementara.</p>
       </form>
 
     </section>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Pengumuman · Arsip Digital</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <script src="assets/js/tema.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body class="app" data-halaman="pengumuman">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="utama">
+    <header id="topbar" class="topbar"></header>
+
+    <main id="konten" class="konten">
+      <div class="kepala-halaman">
+        <div>
+          <h1>Pengumuman</h1>
+          <p>Buat pengumuman untuk semua pengguna di Dashboard, dan bila perlu juga di halaman Masuk.</p>
+        </div>
+        <button type="button" class="tombol tombol-primer" id="tombol-tambah">Buat pengumuman</button>
+      </div>
+
+      <section class="kartu" aria-label="Daftar pengumuman">
+        <div class="tabel-wadah">
+          <table class="tabel tabel-responsif">
+            <thead>
+              <tr>
+                <th scope="col">Pengumuman</th>
+                <th scope="col">Tipe</th>
+                <th scope="col">Tampil di</th>
+                <th scope="col">Jadwal</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="sr-only">Aksi</span></th>
+              </tr>
+            </thead>
+            <tbody id="tabel-pengumuman"></tbody>
+          </table>
+        </div>
+        <div class="kaki-tabel"><span id="info-pengumuman"></span></div>
+      </section>
+    </main>
+
+    <footer class="kaki-halaman">Arsip Digital SMK Al Falah Rumbia</footer>
+  </div>
+
+  <script src="assets/vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" defer></script>
+  <script type="module" src="assets/js/pages/pengumuman.js"></script>
+</body>
+</html>

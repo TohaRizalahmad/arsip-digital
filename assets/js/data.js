@@ -51,6 +51,12 @@ const AKSI_USER = {
   "reset-password": { kalimat: "mereset password user", label: "Reset password" },
 };
 
+/** Label perangkat dari catatan login (nilai tetap dari fungsi catat_login). */
+export const NAMA_PERANGKAT = { mobile: "HP", tablet: "Tablet", desktop: "Komputer" };
+export function labelPerangkat(kode) {
+  return Object.hasOwn(NAMA_PERANGKAT, kode) ? NAMA_PERANGKAT[kode] : null;
+}
+
 /** Pilihan filter aksi di halaman Log: nilai → label. "pratinjau" bukan aksi database. */
 export const PILIHAN_AKSI = {
   tambah: "Tambah",
@@ -81,6 +87,8 @@ export function kalimatAksi(log) {
   const u = aksiUser(log);
   if (u) return u.kalimat;
   if (log?.tabel === "profiles") return log.aksi === "tambah" ? "menambahkan user" : "mengubah data user";
+  if (log?.tabel === "pengumuman") return { tambah: "membuat pengumuman", ubah: "mengubah pengumuman", hapus: "menghapus pengumuman" }[log.aksi] ?? "mengubah pengumuman";
+  if (log?.tabel === "laporan_bug") return { tambah: "mengirim laporan bug", ubah: "mengubah status laporan bug", hapus: "menghapus laporan bug" }[log.aksi] ?? "mengubah laporan bug";
   return Object.hasOwn(KALIMAT_AKSI, log?.aksi) ? KALIMAT_AKSI[log.aksi] : String(log?.aksi ?? "");
 }
 

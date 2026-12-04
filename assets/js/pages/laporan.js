@@ -150,7 +150,7 @@ async function mulai(sesi) {
     const idKat = fKategori.value;
     const sifat = fSifat.value;
     const namaKat = idKat ? pohon.find((k) => k.id === idKat)?.nama : null;
-    return [`Tahun ${tahunTermuat}`, namaKat, sifat ? (sifat === "rahasia" ? "Rahasia" : "Biasa") : null]
+    return [`Tahun ${tahunTermuat}`, namaKat, sifat ? (sifat === "rahasia" ? "Privat" : "Umum") : null]
       .filter(Boolean)
       .join(" · ");
   }
@@ -312,8 +312,8 @@ async function mulai(sesi) {
             "tr",
             {},
             el("td", { class: "sel-utama sel-judul", "data-label": "Kategori", text: k.nama }),
-            el("td", { class: "kanan", "data-label": "Biasa", text: formatAngka(k.biasa) }),
-            el("td", { class: "kanan", "data-label": "Rahasia", text: formatAngka(k.rahasia) }),
+            el("td", { class: "kanan", "data-label": "Umum", text: formatAngka(k.biasa) }),
+            el("td", { class: "kanan", "data-label": "Privat", text: formatAngka(k.rahasia) }),
             el("td", { class: "kanan", "data-label": "Jumlah" }, el("strong", { text: formatAngka(k.jumlah) })),
             el("td", { class: "kanan sel-nowrap", "data-label": "Ukuran", text: formatUkuran(k.ukuran) }),
             el("td", { class: "batang-sel", "data-label": "Proporsi" }, el("div", { class: "batang", role: "presentation" }, isiBatang)),
@@ -329,8 +329,8 @@ async function mulai(sesi) {
         "tr",
         {},
         el("td", { text: "Total", "data-label": "" }),
-        el("td", { class: "kanan", "data-label": "Biasa", text: formatAngka(total("biasa")) }),
-        el("td", { class: "kanan", "data-label": "Rahasia", text: formatAngka(total("rahasia")) }),
+        el("td", { class: "kanan", "data-label": "Umum", text: formatAngka(total("biasa")) }),
+        el("td", { class: "kanan", "data-label": "Privat", text: formatAngka(total("rahasia")) }),
         el("td", { class: "kanan", "data-label": "Jumlah", text: formatAngka(total("jumlah")) }),
         el("td", { class: "kanan sel-nowrap", "data-label": "Ukuran", text: formatUkuran(total("ukuran")) }),
         el("td", { "data-label": "" }),
@@ -366,7 +366,7 @@ async function mulai(sesi) {
         lebar: [40, 10, 10, 10, 14],
         baris: [
           ...kepala,
-          ["Kategori", "Biasa", "Rahasia", "Jumlah", "Ukuran (KB)"].map(tebal),
+          ["Kategori", "Umum", "Privat", "Jumlah", "Ukuran (KB)"].map(tebal),
           ...kategori.map((k) => [k.aktif ? k.nama : `${k.nama} (nonaktif)`, k.biasa, k.rahasia, k.jumlah, kb(k.ukuran)]),
           ["Total", total("biasa"), total("rahasia"), total("jumlah"), kb(total("ukuran"))].map(tebal),
         ],

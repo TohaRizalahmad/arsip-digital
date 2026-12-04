@@ -1,34 +1,36 @@
 # Uji Tahap 9 — Checklist uji manual
 
+> Istilah di layar: Master Admin = peran `operator`, Admin = `kepsek`, User = `staf`; arsip Privat = kolom `rahasia = true`, Umum = selain itu.
+
 Dokumen ini dipakai berulang (arsip-dev sekarang, arsip-prod di Tahap 10). Salin tabelnya ke catatan sendiri bila ingin menyimpan hasil per putaran uji. **Jangan** menulis password, email asli, atau isi arsip asli di sini.
 
 - **Tempat uji:** VS Code Live Server, `http://localhost:5500` (bukan `file://`).
 - **Data:** arsip contoh berjudul `UJI-…` dari `supabase/dev-only/90-data-uji-dev.sql` (khusus arsip-dev), ditambah satu arsip ber-file per tipe (PDF, JPG, PNG, DOCX) yang Anda unggah sendiri.
-- **Uji otomatis lewat API:** buka `http://localhost:5500/dev/uji-keamanan.html` setelah login, sekali per peran (Operator, Kepsek, Staf). Hasilnya dicatat di bagian G. Folder `dev/` sengaja tidak ikut repo (`.gitignore`) dan halamannya menolak berjalan di luar localhost; simpan salinannya sendiri bila perlu.
+- **Uji otomatis lewat API:** buka `http://localhost:5500/dev/uji-keamanan.html` setelah login, sekali per peran (Master Admin, Admin, User (staf)). Hasilnya dicatat di bagian G. Folder `dev/` sengaja tidak ikut repo (`.gitignore`) dan halamannya menolak berjalan di luar localhost; simpan salinannya sendiri bila perlu.
 - **Isi kolom Hasil:** `Lulus` / `Gagal`. Bila Gagal, tulis singkat apa yang terjadi di kolom Catatan.
 
 ## Akun uji
 
-Buat lewat **Kelola User** (Operator), email fiktif dengan domain contoh, misalnya `staf.uji@contoh.sch.id`. Password sementara tidak dicatat di dokumen.
+Buat lewat **Kelola User** (Master Admin), email fiktif dengan domain contoh, misalnya `staf.uji@contoh.sch.id`. Password sementara tidak dicatat di dokumen.
 
 | Akun | Peran | Kondisi |
 |---|---|---|
-| A | Operator | aktif, password sudah diganti |
-| B | Kepala Sekolah | aktif, password sudah diganti |
-| C | Staf | aktif, password sudah diganti |
-| D | Staf | **dinonaktifkan** Operator |
-| E | Staf | baru dibuat / di-reset, **belum** ganti password |
+| A | Master Admin | aktif, password sudah diganti |
+| B | Admin (kepsek) | aktif, password sudah diganti |
+| C | User (staf) | aktif, password sudah diganti |
+| D | User (staf) | **dinonaktifkan** Master Admin |
+| E | User (staf) | baru dibuat / di-reset, **belum** ganti password |
 
-Siapkan juga paling sedikit satu arsip **Rahasia** ber-file dan satu arsip di **Tempat Sampah**.
+Siapkan juga paling sedikit satu arsip **Privat** ber-file dan satu arsip di **Tempat Sampah**.
 
 ---
 
-## A. Operator (akun A)
+## A. Master Admin (akun A)
 
 | No | Langkah | Hasil yang diharapkan | Hasil | Catatan |
 |---|---|---|---|---|
 | A1 | Login | Masuk ke Dashboard; menu lengkap (Kelola User, Tempat Sampah, Log, Laporan, Pengaturan) | | |
-| A2 | Data Arsip: lihat daftar | Arsip Biasa dan Rahasia tampil; lencana Rahasia terlihat | | |
+| A2 | Data Arsip: lihat daftar | Arsip Umum dan Privat tampil; lencana Privat terlihat | | |
 | A3 | Tambah arsip + file PDF | Tersimpan; muncul di Log sebagai "Tambah" | | |
 | A4 | Ubah judul arsip itu | Tersimpan; Log "Ubah" dengan kolom yang diubah | | |
 | A5 | Pratinjau dan Unduh file | Bisa; Riwayat mencatat "melihat pratinjau file" dan "mengunduh file" | | |
@@ -43,30 +45,30 @@ Siapkan juga paling sedikit satu arsip **Rahasia** ber-file dan satu arsip di **
 | A14 | Kelola User: nonaktifkan lalu aktifkan user | Status berubah; tercatat di Log | | |
 | A15 | Uji otomatis `dev/uji-keamanan.html` | Semua baris Lulus atau Dilewati | | |
 
-## B. Kepala Sekolah (akun B)
+## B. Admin (kepsek) (akun B)
 
 | No | Langkah | Hasil yang diharapkan | Hasil | Catatan |
 |---|---|---|---|---|
 | B1 | Login | Menu tanpa Kelola User dan Tempat Sampah | | |
-| B2 | Data Arsip | Arsip Rahasia terlihat | | |
+| B2 | Data Arsip | Arsip Privat terlihat | | |
 | B3 | Buka `users.html` dan `sampah.html` lewat alamat langsung | Dialihkan / ditolak, data tidak tampil | | |
-| B4 | Ubah arsip buatan Operator | Ditolak (hanya arsip buatan sendiri) | | |
+| B4 | Ubah arsip buatan Master Admin | Ditolak (hanya arsip buatan sendiri) | | |
 | B5 | Tambah arsip, lalu ubah arsip itu | Berhasil | | |
 | B6 | Laporan & Log Aktivitas | Bisa dibuka dan dibaca; tidak ada tombol ubah/hapus log | | |
 | B7 | Hapus arsip | Tombol tidak ada; bila dicoba lewat API ditolak (lihat G) | | |
 | B8 | Pengaturan | Hanya bagian Ganti password | | |
 | B9 | Uji otomatis `dev/uji-keamanan.html` | Semua baris Lulus atau Dilewati | | |
 
-## C. Staf (akun C)
+## C. User (staf) (akun C)
 
 | No | Langkah | Hasil yang diharapkan | Hasil | Catatan |
 |---|---|---|---|---|
 | C1 | Login | Menu hanya Dashboard, Data Arsip, Pengaturan (password) | | |
-| C2 | Data Arsip, cari judul arsip Rahasia | Tidak muncul; jumlah di Dashboard tidak menghitung Rahasia | | |
-| C3 | Buka `arsip-detail.html?id=<id arsip Rahasia>` (id disalin dari akun Operator) | "Arsip tidak ditemukan", tanpa judul/isi | | |
+| C2 | Data Arsip, cari judul arsip Privat | Tidak muncul; jumlah di Dashboard tidak menghitung Privat | | |
+| C3 | Buka `arsip-detail.html?id=<id arsip Privat>` (id disalin dari akun Master Admin) | "Arsip tidak ditemukan", tanpa judul/isi | | |
 | C4 | Buka `laporan.html`, `log.html`, `users.html`, `sampah.html` lewat alamat langsung | Dialihkan; data tidak pernah tampil | | |
-| C5 | Tambah arsip Biasa | Berhasil, bisa dibuka lagi | | |
-| C6 | Tambah arsip dengan tanda Rahasia | Tersimpan, lalu kembali ke daftar; arsip itu tidak bisa dilihat lagi oleh Staf | | |
+| C5 | Tambah arsip Umum | Berhasil, bisa dibuka lagi | | |
+| C6 | Tambah arsip dengan tanda Privat | Tersimpan, lalu kembali ke daftar; arsip itu tidak bisa dilihat lagi oleh User (staf) | | |
 | C7 | Ubah arsip buatan orang lain | Tombol ubah tidak ada / ditolak | | |
 | C8 | Uji otomatis `dev/uji-keamanan.html` | Semua baris Lulus atau Dilewati | | |
 
@@ -75,7 +77,7 @@ Siapkan juga paling sedikit satu arsip **Rahasia** ber-file dan satu arsip di **
 | No | Langkah | Hasil yang diharapkan | Hasil | Catatan |
 |---|---|---|---|---|
 | D1 | Login dengan akun D | Ditolak: "Email atau password salah, atau akun tidak aktif" | | |
-| D2 | Login akun C di browser lain, lalu Operator menonaktifkan akun C; di browser C klik menu lain | Data tidak tampil lagi (RLS menolak akun nonaktif); dalam ±1 jam sesi berakhir. Aktifkan lagi akun C sesudahnya | | |
+| D2 | Login akun C di browser lain, lalu Master Admin menonaktifkan akun C; di browser C klik menu lain | Data tidak tampil lagi (RLS menolak akun nonaktif); dalam ±1 jam sesi berakhir. Aktifkan lagi akun C sesudahnya | | |
 
 ## E. User wajib ganti password (akun E)
 
@@ -105,9 +107,9 @@ Jalankan sekali per peran. Halaman menampilkan Lulus / Gagal / Dilewati per bari
 
 | No | Peran login | Semua Lulus/Dilewati? | Hasil | Catatan (baris yang Gagal) |
 |---|---|---|---|---|
-| G1 | Operator | | | |
-| G2 | Kepala Sekolah | | | |
-| G3 | Staf | | | |
+| G1 | Master Admin | | | |
+| G2 | Admin (kepsek) | | | |
+| G3 | User (staf) | | | |
 | G4 | Akun E (wajib ganti password) | | | |
 
 ## H. XSS di judul dan keterangan

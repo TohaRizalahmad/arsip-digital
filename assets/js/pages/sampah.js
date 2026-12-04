@@ -13,7 +13,7 @@ import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
 import { supabase } from "../supabase.js";
 import { BUCKET, ambilKategori, petaKategori, pesanGalat } from "../data.js";
-import { el, isi, ikon, formatAngka, formatWaktu, formatUkuran, konfirmasi, toast } from "../utils.js";
+import { el, isi, ikon, formatAngka, formatWaktu, formatUkuran, konfirmasi, toast, lencanaSifat, tampilanKosong } from "../utils.js";
 
 const BATAS = 200;
 
@@ -27,7 +27,6 @@ if (sesi) {
 async function mulai() {
   const tbody = document.getElementById("tabel-sampah");
   const info = document.getElementById("info-sampah");
-  document.getElementById("tombol-file-sisa").prepend(ikon("cari", 18));
 
   let daftar = [];
   let kat = petaKategori([]);
@@ -64,7 +63,7 @@ async function mulai() {
 
   function gambar() {
     if (daftar.length === 0) {
-      isi(tbody, el("tr", {}, el("td", { class: "kosong", colspan: 6, text: "Tempat Sampah kosong." })));
+      isi(tbody, el("tr", {}, el("td", { colspan: 6 }, tampilanKosong({ ikon: "sampah", judul: "Tempat Sampah kosong", pesan: "Arsip yang dihapus dari Data Arsip akan muncul di sini dan masih bisa dipulihkan." }))));
     } else {
       isi(tbody, daftar.map(baris));
     }
@@ -91,7 +90,7 @@ async function mulai() {
       el(
         "td",
         { class: "sel-nowrap", "data-label": "Sifat" },
-        a.rahasia ? el("span", { class: "lencana lencana-rahasia" }, ikon("rahasia", 14), "Rahasia") : el("span", { class: "lencana lencana-abu", text: "Biasa" }),
+        lencanaSifat(a.rahasia),
       ),
       el(
         "td",
@@ -137,7 +136,7 @@ async function mulai() {
     }
     daftar = daftar.filter((x) => x.id !== a.id);
     gambar();
-    toast("Arsip dipulihkan.", "sukses");
+    toast("Arsip berhasil dipulihkan ke Data Arsip.", "sukses");
   }
 
   async function hapusPermanen(a) {
@@ -160,7 +159,7 @@ async function mulai() {
           "ul",
           { class: "daftar-poin" },
           el("li", {}, "Data arsip ", el("strong", { text: a.judul }), a.nomor_arsip ? ` (${a.nomor_arsip})` : ""),
-          el("li", {}, "File ", el("strong", { text: a.file_nama ?? "—" }), ` (${formatUkuran(a.file_ukuran)}) dari storage`),
+          el("li", {}, "File ", el("strong", { text: a.file_nama ?? "—" }), ` (${formatUkuran(a.file_ukuran)}) dari penyimpanan`),
         ),
         el("p", { class: "dialog-catatan", text: "Catatan di Log Aktivitas tetap disimpan. Bila dokumen fisiknya masih ada, pastikan memang sudah tidak diperlukan." }),
       ),

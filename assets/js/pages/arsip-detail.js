@@ -9,10 +9,10 @@
 // =====================================================================
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip } from "../auth.js";
-import { pasangLayout } from "../layout.js";
+import { pasangLayout, pasangBantuan } from "../layout.js";
 import { supabase, panggilFungsi } from "../supabase.js";
 import { NAMA_TIPE, ambilKategori, ambilLokasi, kalimatAksi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
-import { el, isi, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, NAMA_PERAN } from "../utils.js";
+import { el, isi, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, labelRole, lencanaSifat, tampilanKosong } from "../utils.js";
 
 // Signed URL hanya diterima bila mengarah ke proyek Supabase sendiri
 const ORIGIN_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
@@ -37,11 +37,13 @@ async function mulai(sesi) {
     konten.replaceChildren(
       el(
         "div",
-        { class: "kartu kosong-besar" },
-        el("span", { class: "ikon-besar" }, ikon("kunci", 28)),
-        el("h2", { text: judul }),
-        el("p", { text: teks }),
-        el("a", { class: "tombol tombol-sekunder", href: "arsip.html" }, ikon("kembali", 18), "Kembali ke Data Arsip"),
+        { class: "kartu" },
+        tampilanKosong({
+          ikon: "kunci",
+          judul,
+          pesan: teks,
+          aksi: el("a", { class: "tombol tombol-sekunder", href: "arsip.html" }, ikon("kembali", 18), "Kembali ke Data Arsip"),
+        }),
       ),
     );
 
@@ -95,9 +97,7 @@ async function mulai(sesi) {
       el(
         "div",
         { class: "judul-detail" },
-        a.rahasia
-          ? el("span", { class: "lencana lencana-rahasia" }, ikon("kunci", 12), "Rahasia")
-          : el("span", { class: "lencana lencana-abu", text: "Biasa" }),
+        lencanaSifat(a.rahasia),
         utama ? el("span", { class: "lencana", text: utama.nama }) : null,
         diSampah ? el("span", { class: "lencana lencana-kuning", text: "Di Tempat Sampah" }) : null,
       ),
@@ -190,12 +190,12 @@ async function mulai(sesi) {
                 {},
                 el("strong", { text: u?.nama_lengkap ?? "Sistem" }),
                 ` ${kalimatAksi(l)}`,
-                u ? el("span", { class: "sel-sub", text: NAMA_PERAN[u.peran] ?? "" }) : null,
+                u ? el("span", { class: "sel-sub", text: labelRole(u.peran) }) : null,
                 el("time", { datetime: l.waktu, text: formatWaktu(l.waktu) }),
               );
             }),
           )
-        : el("p", { class: "kosong", text: "Belum ada riwayat. Pencatatan otomatis aktif di Tahap 8." }),
+        : el("p", { class: "kosong", text: "Belum ada riwayat untuk arsip ini." }),
     );
   }
 
@@ -203,6 +203,7 @@ async function mulai(sesi) {
     kepala,
     el("div", { class: "tata-detail" }, el("div", {}, pratinjau), el("div", {}, kartuInfo, kartuRiwayat)),
   );
+  pasangBantuan("arsip-detail", sesi.peran);
 
   /** Minta link sementara ke Edge Function `unduh`. Melempar Error berpesan aman. */
   async function mintaLink(mode) {
@@ -211,9 +212,9 @@ async function mulai(sesi) {
     try {
       url = new URL(hasil?.url);
     } catch {
-      throw new Error("Link file tidak valid.");
+      throw new Error("File tidak bisa dibuka. Coba lagi.");
     }
-    if (url.origin !== ORIGIN_SUPABASE) throw new Error("Link file tidak valid.");
+    if (url.origin !== ORIGIN_SUPABASE) throw new Error("File tidak bisa dibuka. Coba lagi.");
     return url.href;
   }
 
@@ -294,7 +295,7 @@ async function mulai(sesi) {
         {},
         "Arsip ",
         el("strong", { text: `“${arsip.judul}”` }),
-        " akan dipindahkan ke Tempat Sampah. Operator masih bisa memulihkannya.",
+        " akan dipindahkan ke Tempat Sampah. Master Admin masih bisa memulihkannya.",
       ),
       tombol: "Pindahkan ke Tempat Sampah",
       bahaya: true,
