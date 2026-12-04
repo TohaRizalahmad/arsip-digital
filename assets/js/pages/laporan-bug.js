@@ -13,7 +13,7 @@
 
 import { wajibLogin } from "../auth.js";
 import { pasangLayout } from "../layout.js";
-import { supabase } from "../supabase.js";
+import { supabase, ORIGIN_SUPABASE } from "../supabase.js";
 import { ambilProfilUnit, pesanGalat } from "../data.js";
 import { el, isi, ikon, formatAngka, formatUkuran, formatWaktu, konfirmasi, labelRole, tampilanKosong, toast, idUnik } from "../utils.js";
 
@@ -21,8 +21,6 @@ const BUCKET_BUG = "bug";
 const MAKS_FOTO = 2 * 1024 * 1024;
 const TIPE_FOTO = { "image/jpeg": "jpg", "image/png": "png" };
 const UMUR_LINK_DETIK = 60;
-// Link foto hanya diterima bila mengarah ke proyek Supabase sendiri
-const ORIGIN_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
 
 // Pilihan halaman (teks saja; disimpan sebagai label, bukan URL)
 const HALAMAN = [

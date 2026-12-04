@@ -1,0 +1,28 @@
+# =====================================================================
+# _config.yml — Pengaturan GitHub Pages (Jekyll)
+#
+# Hanya file aplikasi (*.html dan assets/) yang boleh diterbitkan.
+# Semua di bawah ini TIDAK ikut ke https://toharizalahmad.github.io/...
+#
+# Catatan: repo ini PUBLIK. File yang dikecualikan di sini tetap bisa
+# dibaca di github.com, jadi repo tetap tidak boleh berisi data asli,
+# password, atau secret key.
+# =====================================================================
+
+exclude:
+  # SQL, Edge Function, dan data uji (termasuk supabase/dev-only/)
+  - supabase/
+  # Dokumentasi & checklist (Jekyll mengubah .md menjadi halaman bila tidak dikecualikan)
+  - docs/
+  # Halaman uji keamanan lokal (juga diabaikan git)
+  - dev/
+  - CLAUDE.md
+  - README.md
+  - .gitignore
+  - .claude/
+  - backup/
+  - data-asli/
+  - node_modules/
+  - "*.sql"
+  - "*.sql.backup"
+  - "*.md"

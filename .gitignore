@@ -24,3 +24,10 @@ node_modules/
 
 # Halaman uji lokal (Tahap 9) — hanya untuk localhost, jangan ikut online
 dev/
+
+# Hasil backup / ekspor data asli — simpan di luar repo
+*.dump
+*.backup
+*.sql.gz
+ekspor/
+arsip-*.xlsx

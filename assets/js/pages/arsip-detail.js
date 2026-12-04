@@ -10,12 +10,10 @@
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip } from "../auth.js";
 import { pasangLayout, pasangBantuan } from "../layout.js";
-import { supabase, panggilFungsi } from "../supabase.js";
+import { supabase, panggilFungsi, ORIGIN_SUPABASE } from "../supabase.js";
 import { NAMA_TIPE, ambilKategori, ambilLokasi, kalimatAksi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
 import { el, isi, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, labelRole, lencanaSifat, tampilanKosong } from "../utils.js";
 
-// Signed URL hanya diterima bila mengarah ke proyek Supabase sendiri
-const ORIGIN_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
 const BISA_PRATINJAU = ["application/pdf", "image/jpeg", "image/png"];
 // Sama dengan BERLAKU_DETIK di Edge Function `unduh`
 const UMUR_LINK_MS = 60_000;

@@ -1,19 +1,80 @@
 // =====================================================================
-// supabase.js — Koneksi ke Supabase (arsip-dev)
+// supabase.js — Koneksi ke Supabase, dipilih menurut alamat halaman
 //
 // Library: @supabase/supabase-js 2.120.0, disimpan di repo
 // (assets/vendor/supabase-js-2.120.0.js) dan dimuat lewat <script>
 // biasa SEBELUM modul halaman. Tidak memakai CDN, jadi CSP script-src
 // cukup 'self'.
 //
+// Dua lingkungan:
+// * localhost / 127.0.0.1 (Live Server)   -> arsip-dev
+// * https://toharizalahmad.github.io      -> arsip-prod
+// Alamat lain (salinan situs, file://, domain asing) TIDAK tersambung
+// ke mana pun: halaman berhenti dengan pesan.
+//
 // HANYA publishable (anon) key yang boleh ada di sini. Key ini memang
 // publik: siapa pun bisa melihatnya di repo. Yang melindungi data adalah
 // RLS (02-rls.sql) dan aturan storage (03-storage.sql).
 // JANGAN PERNAH menaruh secret / service_role key di file front-end.
+//
+// Bila URL prod diganti, ganti juga di CSP (connect-src, dan img-src +
+// frame-src di arsip-detail.html) semua file .html. Lihat docs/peluncuran.md.
 // =====================================================================
 
-const URL_SUPABASE = "https://gcwvdifeulpnsblxpbcs.supabase.co";
-const KUNCI_PUBLIK = "sb_publishable_g8XHroDm64RSrp4AJ7aesg_Q_Q4lGuS";
+const LINGKUNGAN = {
+  dev: {
+    nama: "arsip-dev",
+    url: "https://gcwvdifeulpnsblxpbcs.supabase.co",
+    kunci: "sb_publishable_g8XHroDm64RSrp4AJ7aesg_Q_Q4lGuS",
+  },
+  prod: {
+    nama: "arsip-prod",
+    // GANTI kedua nilai ini dengan milik proyek arsip-prod (docs/peluncuran.md)
+    url: "https://ganti-ref-prod.supabase.co",
+    kunci: "GANTI_PUBLISHABLE_KEY_PROD",
+  },
+};
+
+// Sementara: fase uji coba (HANYA data contoh). Setelah domain sendiri
+// dibeli, GANTI nilai ini dengan alamat baru (docs/peluncuran.md langkah 13).
+const ORIGIN_PROD = "https://toharizalahmad.github.io";
+
+/** Pilih lingkungan dari origin halaman; null bila tidak dikenal. */
+function pilihLingkungan(loc) {
+  if (loc.protocol === "http:" || loc.protocol === "https:") {
+    if (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") return LINGKUNGAN.dev;
+  }
+  if (loc.origin === ORIGIN_PROD) return LINGKUNGAN.prod;
+  return null;
+}
+
+/** Hentikan halaman dengan pesan sederhana (tanpa tersambung ke server). */
+function hentikan(pesan) {
+  const tampil = () => {
+    const p = document.createElement("p");
+    p.className = "pesan-hentikan";
+    p.setAttribute("role", "alert");
+    p.textContent = pesan;
+    document.body.replaceChildren(p);
+  };
+  if (document.body) tampil();
+  else document.addEventListener("DOMContentLoaded", tampil, { once: true });
+  throw new Error(pesan);
+}
+
+const env = pilihLingkungan(location);
+if (!env) {
+  hentikan("Alamat ini bukan alamat resmi Arsip Digital SMK Al Falah. Buka aplikasi dari alamat resminya.");
+}
+if (env.url.includes("ganti-") || !env.kunci.startsWith("sb_publishable_")) {
+  hentikan("Aplikasi belum selesai disiapkan. Silakan hubungi Master Admin sekolah.");
+}
+
+const URL_SUPABASE = env.url;
+const KUNCI_PUBLIK = env.kunci;
+
+/** Origin server Supabase yang aktif (untuk cek signed URL). */
+export const ORIGIN_SUPABASE = new URL(URL_SUPABASE).origin;
 
 const lib = globalThis.supabase;
 if (!lib || typeof lib.createClient !== "function") {

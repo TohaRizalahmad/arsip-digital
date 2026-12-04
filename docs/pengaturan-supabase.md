@@ -60,7 +60,7 @@ Project Settings → Data API:
 
 ## Urutan menjalankan SQL
 
-Untuk database baru (misalnya arsip-prod), jalankan berurutan:
+Untuk database baru, jalankan berurutan. Untuk **arsip-prod** tidak perlu satu per satu: semua file di bawah (1–17) sudah digabung dalam `prod-gabungan.sql` (satu transaksi), lalu dicek dengan `prod-verifikasi.sql`. Langkah lengkapnya di [peluncuran.md](peluncuran.md).
 
 1. `01-tabel.sql`
 2. `01b-tambah-kolom.sql`
