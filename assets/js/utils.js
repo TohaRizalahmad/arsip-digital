@@ -417,6 +417,55 @@ export function dialogForm({ judul, isi: isiForm, tombol = "Simpan", saatKirim }
   });
 }
 
+/**
+ * Tombol tampilkan/sembunyikan password (ikon mata) untuk satu input.
+ *
+ * * Default tersembunyi. Tombol type="button" (tidak mengirim form),
+ *   aria-label & aria-pressed mengikuti keadaan.
+ * * Kembali tersembunyi saat form dikirim/di-reset (listener capture di
+ *   document, jadi jalan SEBELUM handler submit halaman) dan saat halaman
+ *   ditinggalkan / dipulihkan dari back-forward cache.
+ * * Atribut autocomplete input (current-password / new-password) tidak
+ *   disentuh, jadi pengelola password browser tetap mengenalinya.
+ *
+ * Input dibungkus .input-dengan-tombol (dipakai ulang bila sudah ada).
+ * @param {HTMLInputElement} input
+ * @returns {HTMLElement} pembungkus input + tombol
+ */
+export function pasangLihatPassword(input) {
+  let wadah = input.parentElement;
+  if (!wadah?.classList.contains("input-dengan-tombol")) {
+    wadah = el("div", { class: "input-dengan-tombol" });
+    input.replaceWith(wadah); // tidak berbuat apa-apa bila input belum di DOM
+    wadah.append(input);
+  }
+
+  const tombol = el("button", { type: "button", class: "lihat-password" });
+  if (input.id) tombol.setAttribute("aria-controls", input.id);
+  wadah.append(tombol);
+
+  const atur = (tampil) => {
+    input.type = tampil ? "text" : "password";
+    tombol.setAttribute("aria-pressed", String(tampil));
+    tombol.setAttribute("aria-label", tampil ? "Sembunyikan password" : "Tampilkan password");
+    tombol.title = tampil ? "Sembunyikan password" : "Tampilkan password";
+    isi(tombol, ikon(tampil ? "mata-tutup" : "mata", 18));
+  };
+  atur(false);
+
+  tombol.addEventListener("click", () => atur(input.type === "password"));
+
+  const sembunyikan = (e) => {
+    if (!e?.target || e.target === window || e.target === document || e.target.contains?.(input)) atur(false);
+  };
+  document.addEventListener("submit", sembunyikan, true);
+  document.addEventListener("reset", sembunyikan, true);
+  addEventListener("pagehide", () => atur(false));
+  addEventListener("pageshow", () => atur(false));
+
+  return wadah;
+}
+
 /** Salin teks ke clipboard. */
 export async function salinTeks(teks) {
   try {

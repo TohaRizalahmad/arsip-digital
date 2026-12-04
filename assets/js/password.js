@@ -9,7 +9,7 @@
 // lindungi_kolom_profil). Password tidak pernah disimpan di browser.
 // =====================================================================
 
-import { el, isi, ikon, cekPassword, idUnik } from "./utils.js";
+import { el, isi, ikon, cekPassword, idUnik, pasangLihatPassword } from "./utils.js";
 import { panggilFungsi } from "./supabase.js";
 
 /**
@@ -29,7 +29,15 @@ export function buatFormGantiPassword({ sesi, setelahBerhasil }) {
       required: true,
       ...extra,
     });
-    return { input, bungkus: el("div", { class: "bidang" }, el("label", { class: "bidang-label", for: input.id, text: label }), input) };
+    return {
+      input,
+      bungkus: el(
+        "div",
+        { class: "bidang" },
+        el("label", { class: "bidang-label", for: input.id, text: label }),
+        pasangLihatPassword(input),
+      ),
+    };
   };
 
   const lama = bidang("Password lama", "lama", "current-password", 200);

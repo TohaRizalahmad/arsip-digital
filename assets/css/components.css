@@ -319,6 +319,17 @@
   background: var(--latar);
 }
 
+.input-dengan-tombol button:focus-visible {
+  outline: 2px solid var(--primer, #4f46e5);
+  outline-offset: 1px;
+}
+
+/* Edge punya tombol "reveal" bawaan: sembunyikan supaya tidak dobel */
+.input-dengan-tombol input::-ms-reveal,
+.input-dengan-tombol input::-ms-clear {
+  display: none;
+}
+
 /* --- Pesan / peringatan --- */
 .peringatan {
   display: flex;

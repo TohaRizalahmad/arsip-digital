@@ -24,7 +24,21 @@ begin;
 --
 -- Data diambil HANYA dari raw_app_meta_data (app_metadata), yang hanya
 -- bisa diisi service_role (Edge Function kelola-user). JANGAN pernah
--- memakai raw_user_meta_data: isinya bisa diubah user sendiri.
+-- memakai raw_user_meta_data: isinya bisa diubah user sendiri lewat
+-- auth.updateUser(). User biasa tidak punya hak apa pun ke tabel
+-- auth.users, dan updateUser() hanya mengubah user_metadata.
+--
+-- Dua trigger memakai fungsi yang sama:
+--   * AFTER INSERT  — bila app_metadata sudah berisi unit_id saat insert
+--   * AFTER UPDATE OF raw_app_meta_data — admin createUser() di Supabase
+--     Auth meng-INSERT user dulu, lalu mengisi app_metadata (unit_id,
+--     peran) lewat UPDATE. Trigger ini HANYA berjalan saat unit_id
+--     berubah dari kosong menjadi terisi (klausa WHEN), jadi perubahan
+--     app_metadata lain (mis. data provider saat login) tidak memicu apa
+--     pun, dan profil yang sengaja dihapus tidak "hidup lagi".
+--
+-- Fungsi ini TIDAK PERNAH mengubah profil yang sudah ada:
+-- insert ... on conflict (id) do nothing.
 --
 -- Bila app_metadata tidak berisi unit_id (misalnya akun dibuat dari
 -- dashboard atau lewat sign up yang tidak sengaja aktif), profil TIDAK
@@ -40,7 +54,7 @@ declare
   v_meta  jsonb := coalesce(new.raw_app_meta_data, '{}'::jsonb);
   v_nama  text;
 begin
-  if coalesce(new.is_anonymous, false) or (v_meta ->> 'unit_id') is null then
+  if coalesce(new.is_anonymous, false) or nullif(trim(v_meta ->> 'unit_id'), '') is null then
     return new;
   end if;
 
@@ -56,7 +70,8 @@ begin
     coalesce(v_meta ->> 'peran', 'staf'),
     true,
     true
-  );
+  )
+  on conflict (id) do nothing;
 
   return new;
 end;
@@ -68,6 +83,16 @@ drop trigger if exists buat_profil_setelah_user_dibuat on auth.users;
 create trigger buat_profil_setelah_user_dibuat
   after insert on auth.users
   for each row execute function public.buat_profil_user_baru();
+
+drop trigger if exists buat_profil_setelah_app_metadata_diisi on auth.users;
+create trigger buat_profil_setelah_app_metadata_diisi
+  after update of raw_app_meta_data on auth.users
+  for each row
+  when (
+    nullif(trim(old.raw_app_meta_data ->> 'unit_id'), '') is null
+    and nullif(trim(new.raw_app_meta_data ->> 'unit_id'), '') is not null
+  )
+  execute function public.buat_profil_user_baru();
 
 -- =====================================================================
 -- A2. Setiap unit wajib punya minimal satu Operator aktif

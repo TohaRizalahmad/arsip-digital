@@ -2,7 +2,7 @@
 // Halaman Login (index.html)
 // =====================================================================
 
-import { el, ikon } from "../utils.js";
+import { el, ikon, pasangLihatPassword } from "../utils.js";
 import { ambilSesi, masuk, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
 const param = new URLSearchParams(location.search);
@@ -14,7 +14,6 @@ const inputPassword = document.getElementById("password");
 const tombolMasuk = document.getElementById("tombol-masuk");
 const pesan = document.getElementById("pesan-login");
 const info = document.getElementById("info-login");
-const tombolLihat = document.getElementById("lihat-password");
 
 // Sudah login -> langsung ke tujuan (gagal koneksi: tetap tampilkan form)
 try {
@@ -33,15 +32,8 @@ if (kode && Object.hasOwn(PESAN_LOGIN, kode)) {
   info.hidden = false;
 }
 
-// --- Tampilkan / sembunyikan password ---
-tombolLihat.append(ikon("mata", 18));
-tombolLihat.addEventListener("click", () => {
-  const tampil = inputPassword.type === "password";
-  inputPassword.type = tampil ? "text" : "password";
-  tombolLihat.setAttribute("aria-pressed", String(tampil));
-  tombolLihat.setAttribute("aria-label", tampil ? "Sembunyikan password" : "Tampilkan password");
-  tombolLihat.replaceChildren(ikon(tampil ? "mata-tutup" : "mata", 18));
-});
+// --- Tampilkan / sembunyikan password (komponen bersama) ---
+pasangLihatPassword(inputPassword);
 
 function tampilkanPesan(teks) {
   info.hidden = true;
