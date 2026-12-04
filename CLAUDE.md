@@ -1,0 +1,34 @@
+# CLAUDE.md — Arsip Digital SMK Al Falah
+
+Baca `docs/rancangan.md` sebelum mengerjakan apa pun. Dokumen itu adalah acuan utama (peran, menu, database, keamanan, tahapan).
+
+## Tentang proyek
+- Web arsip digital untuk SMK Al Falah Rumbia; nanti juga SMP dan Yayasan (database multi-unit, kolom `unit_id`).
+- Front-end: HTML + CSS + JavaScript biasa, TANPA framework dan TANPA build step. Supabase JS dimuat lewat CDN (ES module).
+- Backend: Supabase (Auth, PostgreSQL, Storage). Hosting: GitHub Pages (repo public).
+- Pemilik proyek: Toha (front-end developer). Gunakan Bahasa Indonesia dalam penjelasan dan komentar kode.
+
+## Cara bekerja
+- Ikuti urutan tahapan di `docs/rancangan.md`. Keamanan database (RLS, storage) dikerjakan SEBELUM tampilan.
+- Sebelum memulai tahap besar, sebutkan dulu potensi celah keamanannya, baru kerjakan.
+- Kerjakan satu tahap dalam satu waktu, jelaskan singkat apa yang dibuat, lalu tunggu konfirmasi sebelum lanjut tahap berikutnya.
+- Semua perintah SQL disimpan berurutan di folder `supabase/` (01-tabel.sql, 02-rls.sql, dst.) supaya database bisa dibangun ulang.
+- Tes lokal memakai VS Code Live Server (bukan membuka file dengan klik dua kali / `file://`).
+
+## Aturan keamanan (WAJIB, jangan dilanggar)
+- JANGAN pernah menulis Supabase `service_role` key di file mana pun, di kode front-end, atau di commit. Hanya anon key yang boleh ada di `assets/js/supabase.js`.
+- Fitur yang butuh hak admin (membuat/menghapus user) hanya lewat Supabase Edge Function, dengan service_role key sebagai secret di Supabase.
+- RLS WAJIB aktif di setiap tabel. Jangan pernah mematikan RLS atau membuat aturan `using (true)` supaya data "muncul".
+- Bucket storage `arsip` WAJIB private. Jangan diubah jadi public. File dibuka dengan signed URL berumur pendek.
+- Batasi upload: maks 5 MB, hanya PDF/JPG/PNG/DOCX (di bucket dan di form).
+- Sign up umum dimatikan; user hanya dibuat Operator.
+- Staf tidak boleh membaca arsip `rahasia = true` — ditegakkan oleh RLS, bukan hanya disembunyikan di tampilan.
+- Hapus arsip = soft delete (`dihapus_pada`), hapus permanen hanya Operator.
+- Log aktivitas diisi trigger database, bukan dari front-end.
+- Jangan pernah commit data asli, password, file `.env`, atau backup database. Gunakan data contoh.
+
+## Konvensi kode
+- Nama file huruf kecil dengan tanda hubung (`arsip-form.html`).
+- Kode bersama di `assets/js/` (supabase.js, auth.js, layout.js, utils.js); logika per halaman di `assets/js/pages/`.
+- Setiap halaman memanggil pengecekan login dari `auth.js` di awal.
+- Tampilan mengacu E-ARSIP: sidebar gelap, tema biru-ungu, responsif untuk HP.
