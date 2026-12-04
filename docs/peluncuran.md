@@ -194,7 +194,7 @@ Di VS Code:
 2. CSP di **semua** file `.html` (root dan `dev/`): ganti `https://ganti-ref-prod.supabase.co` dengan Project URL arsip-prod.
    - Cara cepat: VS Code → **Ctrl+Shift+H** (Replace in Files) → cari `https://ganti-ref-prod.supabase.co` → ganti → **Replace All**.
    - Di `arsip-detail.html` alamat itu muncul 3 kali (`img-src`, `frame-src`, `connect-src`); di halaman lain 1 kali.
-3. [ ] Pastikan pencarian `ganti-ref-prod` dan `GANTI_PUBLISHABLE_KEY_PROD` di seluruh folder sudah **0 hasil**.
+3. [ ] Pastikan pencarian `ganti-ref-prod` dan `GANTI_PUBLISHABLE_KEY_PROD` di file `.html` dan `assets/js/` sudah **0 hasil** (di `docs/` boleh ada, sebagai contoh).
 4. [ ] Pastikan tidak ada `sb_secret_` di file `.html` dan folder `assets/js/` (pencarian harus 0 hasil). Kata `sb_secret_` di `supabase/functions/` hanyalah nama awalan yang dicari kode, bukan kunci; biarkan.
 5. Uji sebentar di Live Server (`http://localhost:5500`): aplikasi tetap tersambung ke **arsip-dev**.
 6. Commit dan push ke `main`.

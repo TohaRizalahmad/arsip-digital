@@ -29,9 +29,8 @@ const LINGKUNGAN = {
   },
   prod: {
     nama: "arsip-prod",
-    // GANTI kedua nilai ini dengan milik proyek arsip-prod (docs/peluncuran.md)
-    url: "https://ganti-ref-prod.supabase.co",
-    kunci: "GANTI_PUBLISHABLE_KEY_PROD",
+    url: "https://nhjsoiblsgijwdwmftsy.supabase.co",
+    kunci: "sb_publishable_yczaki2fCm1MxfonKKeT0Q_rpWozMWU",
   },
 };
 
