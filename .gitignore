@@ -22,7 +22,8 @@ Thumbs.db
 .vscode/settings.json
 node_modules/
 
-# Halaman uji lokal (Tahap 9) — hanya untuk localhost, jangan ikut online
+# Halaman uji lokal (Tahap 9) & dokumen internal pengembang (dev/privat/)
+# — hanya di laptop, jangan ikut repo
 dev/
 
 # Hasil backup / ekspor data asli — simpan di luar repo
@@ -31,3 +32,6 @@ dev/
 *.sql.gz
 ekspor/
 arsip-*.xlsx
+
+# Instruksi Claude Code (berisi project ref & riwayat izin) — hanya di laptop
+CLAUDE.md

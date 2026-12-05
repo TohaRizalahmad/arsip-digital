@@ -148,7 +148,6 @@ arsip-digital/
 │   └── functions/kelola-user/
 ├── docs/rancangan.md
 ├── .gitignore
-├── CLAUDE.md
 └── README.md
 ```
 

@@ -16,6 +16,8 @@ exclude:
   - docs/
   # Halaman uji keamanan lokal (juga diabaikan git)
   - dev/
+  # Skrip bantu pengembang
+  - tools/
   - CLAUDE.md
   - README.md
   - .gitignore

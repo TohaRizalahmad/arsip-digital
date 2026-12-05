@@ -19,7 +19,7 @@
 //
 // Bila URL prod diganti, ganti juga di CSP (connect-src, dan img-src +
 // frame-src di arsip-detail.html) semua file .html, dan preconnect di
-// assets/js/tema.js. Lihat docs/peluncuran.md.
+// assets/js/tema.js. Lihat panduan peluncuran (panduan internal pengembang).
 // =====================================================================
 
 const LINGKUNGAN = {
@@ -36,7 +36,8 @@ const LINGKUNGAN = {
 };
 
 // Sementara: fase uji coba (HANYA data contoh). Setelah domain sendiri
-// dibeli, GANTI nilai ini dengan alamat baru (docs/peluncuran.md langkah 13).
+// dibeli, GANTI nilai ini dengan alamat baru (panduan peluncuran internal,
+// langkah 13).
 const ORIGIN_PROD = "https://toharizalahmad.github.io";
 
 /** Pilih lingkungan dari origin halaman; null bila tidak dikenal. */

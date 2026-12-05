@@ -4,12 +4,12 @@
 -- KHUSUS proyek arsip-prod yang MASIH KOSONG. Tempel seluruh isi file
 -- ini sekali di Supabase Dashboard -> SQL Editor -> Run.
 --
--- * Isinya salinan apa adanya dari file berikut, sesuai urutan di
---   docs/pengaturan-supabase.md:
+-- * Isinya salinan apa adanya dari file berikut, sesuai urutan
+--   migrasi (panduan internal pengembang):
 --   01-tabel.sql, 01b-tambah-kolom.sql, 02-rls.sql, 03-storage.sql, 04-trigger.sql, 05-data-awal.sql, 06-kategori-awal.sql, 07-unduh.sql, 08-dashboard.sql, 09-log-otomatis.sql, 10-file-sisa.sql, 11-cabut-hak-sisa.sql, 12-indeks.sql, 13-catat-login.sql, 14-pengumuman.sql, 15-laporan-bug.sql, 16-cabut-rls-auto-enable.sql, 17-identitas-unit.sql
 -- * TIDAK berisi folder supabase/dev-only/ (data uji fiktif).
 -- * TIDAK membuat akun apa pun. Master Admin pertama dibuat sesudahnya
---   (docs/peluncuran.md). Tidak ada email, nama orang, atau password.
+--   (panduan peluncuran internal). Tidak ada email, nama orang, atau password.
 -- * Semua-atau-tidak-sama-sekali: bila satu perintah gagal, seluruhnya
 --   dibatalkan (ROLLBACK) dan database tetap kosong. Perbaiki
 --   penyebabnya, lalu jalankan ulang seluruh file.
