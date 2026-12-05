@@ -10,7 +10,10 @@
 //   * maksimal dua tingkat + induk satu unit (trigger jaga_tingkat_kategori,
 //     jaga_unit_relasi_kategori di 04-trigger.sql)
 //   * lokasi yang masih dipakai arsip tidak bisa dihapus (FK restrict)
-//   * profil unit: hanya nama & alamat (grant per kolom + RLS unit_update)
+//   * profil unit: nama, alamat, logo (grant per kolom + RLS unit_update);
+//     logo di bucket publik 'logo', unggah/hapus hanya Master Admin di
+//     folder unitnya; unit.logo dijaga trigger jaga_logo_unit
+//     (17-identitas-unit.sql)
 //   * file sisa: daftar dari fungsi daftar_file_sisa() (Operator, unit
 //     sendiri, tidak dipakai arsip mana pun, umur > 24 jam); hapus lewat
 //     Storage API (policy arsip_file_delete); log lewat
@@ -23,6 +26,7 @@ import { pasangLayout } from "../layout.js";
 import { buatFormGantiPassword } from "../password.js";
 import { el, isi, ikon, idUnik, formatAngka, formatUkuran, formatWaktu, konfirmasi, dialogForm, toast } from "../utils.js";
 import { supabase } from "../supabase.js";
+import { pasangFavicon, pasangGambarLogo, pasangKaki, urlLogo, judulTab } from "../identitas.js";
 import {
   BUCKET,
   KUOTA_STORAGE,
@@ -152,7 +156,7 @@ async function muatPemakaian(data) {
 async function muatUnit(data, sesi) {
   const { data: unit, error } = await supabase
     .from("unit")
-    .select("id, nama, jenjang, alamat")
+    .select("id, nama, jenjang, alamat, logo")
     .eq("id", sesi.unit_id)
     .single();
   if (error) throw error;
@@ -529,7 +533,7 @@ function panelLokasi(data) {
 // =====================================================================
 function panelUnit(data, sesi) {
   const pesan = el("div", { class: "peringatan peringatan-bahaya", role: "alert", hidden: true });
-  const nama = el("input", { id: idUnik("unit"), maxlength: 150, required: true, value: data.unit.nama });
+  const nama = el("input", { id: idUnik("unit"), maxlength: 150, value: data.unit.nama ?? "" });
   const alamat = el("textarea", { id: idUnik("unit"), maxlength: 500, rows: 3 });
   alamat.value = data.unit.alamat ?? "";
   const tombol = el("button", { type: "submit", class: "tombol tombol-primer", text: "Simpan" });
@@ -538,14 +542,14 @@ function panelUnit(data, sesi) {
     "form",
     { class: "kartu-isi form-unit", novalidate: true },
     pesan,
-    el("div", { class: "bidang" }, el("label", { class: "bidang-label wajib", for: nama.id, text: "Nama sekolah" }), nama, el("p", { class: "bidang-bantuan", text: "Tampil di sidebar, judul laporan, dan hasil cetak." })),
-    el("div", { class: "bidang" }, el("label", { class: "bidang-label", for: alamat.id, text: "Alamat" }), alamat),
     el(
       "div",
       { class: "bidang" },
-      el("span", { class: "bidang-label", text: "Logo" }),
-      el("div", { class: "logo-pratinjau" }, el("img", { src: "assets/img/logo-smk.png", alt: "Logo sekolah saat ini", width: "56", height: "56" }), el("p", { class: "catatan-kecil", text: "Untuk mengganti logo, hubungi pengembang aplikasi." })),
+      el("label", { class: "bidang-label", for: nama.id, text: "Nama sekolah" }),
+      nama,
+      el("p", { class: "bidang-bantuan", text: "Tampil di halaman Masuk, sidebar, judul tab, laporan, dan hasil cetak. Bila dikosongkan, yang tampil hanya \"Arsip Digital\"." }),
     ),
+    el("div", { class: "bidang" }, el("label", { class: "bidang-label", for: alamat.id, text: "Alamat" }), alamat),
     tombol,
   );
 
@@ -553,11 +557,6 @@ function panelUnit(data, sesi) {
     e.preventDefault();
     pesan.hidden = true;
     const n = nama.value.trim();
-    if (!n) {
-      isi(pesan, ikon("peringatan", 18), el("span", { text: "Nama sekolah wajib diisi." }));
-      pesan.hidden = false;
-      return;
-    }
     tombol.disabled = true;
     const ubahan = { nama: n, alamat: alamat.value.trim() || null };
     const { data: hasil, error } = await supabase.from("unit").update(ubahan).eq("id", sesi.unit_id).select("id");
@@ -569,7 +568,11 @@ function panelUnit(data, sesi) {
       return;
     }
     Object.assign(data.unit, ubahan);
-    toast("Profil sekolah berhasil disimpan. Nama baru tampil setelah halaman dimuat ulang.", "sukses");
+    // Nama baru langsung dipakai di halaman ini (selalu lewat textContent)
+    sesi.unit_nama = n || null;
+    document.title = judulTab("Pengaturan", sesi.unit_nama);
+    pasangKaki(sesi.unit_nama);
+    toast("Profil sekolah berhasil disimpan. Sidebar memakai nama baru setelah halaman dimuat ulang.", "sukses");
   });
 
   const teksKuota = el("dd", { text: "Menghitung…" });
@@ -585,7 +588,12 @@ function panelUnit(data, sesi) {
   return el(
     "div",
     { class: "grid-dua grid-pengaturan" },
-    el("section", { class: "kartu", "aria-labelledby": "judul-unit" }, el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-unit", text: "Profil sekolah" })), form),
+    el(
+      "div",
+      { class: "tumpuk" },
+      el("section", { class: "kartu", "aria-labelledby": "judul-unit" }, el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-unit", text: "Profil sekolah" })), form),
+      kartuLogo(data, sesi),
+    ),
     el(
       "section",
       { class: "kartu", "aria-labelledby": "judul-batas" },
@@ -603,6 +611,172 @@ function panelUnit(data, sesi) {
         teksKuota,
       ),
       el("p", { class: "kartu-isi catatan-kecil", text: "Batas ini berlaku untuk semua pengguna dan tidak bisa diubah dari halaman ini." }),
+    ),
+  );
+}
+
+// =====================================================================
+// Logo sekolah (Master Admin)
+//   * Hanya PNG/JPG/WebP, maks. 1 MB. SVG ditolak. Isi file dicek dari
+//     beberapa byte pertamanya (magic bytes) dan harus bisa dibaca
+//     sebagai gambar; tipe yang dikirim ke Storage diambil dari hasil
+//     cek ini, bukan dari nama file.
+//   * Bucket 'logo' (17-identitas-unit.sql) juga menolak tipe lain dan
+//     file > 1 MB; trigger jaga_logo_unit memastikan unit.logo hanya
+//     menunjuk file logo yang sah di folder unit ini.
+//   * Ganti logo = file baru (nama acak), lalu file lama dihapus.
+// =====================================================================
+const LOGO_MAKS_BYTE = 1024 * 1024;
+const BUCKET_LOGO = "logo";
+
+/** {tipe, ext} dari magic bytes, atau null bila bukan PNG/JPG/WebP. */
+async function kenaliGambar(file) {
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const sama = (awal, pola) => pola.every((v, i) => b[awal + i] === v);
+  if (sama(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { tipe: "image/png", ext: "png" };
+  if (sama(0, [0xff, 0xd8, 0xff])) return { tipe: "image/jpeg", ext: "jpg" };
+  // "RIFF" .... "WEBP"
+  if (sama(0, [0x52, 0x49, 0x46, 0x46]) && sama(8, [0x57, 0x45, 0x42, 0x50])) return { tipe: "image/webp", ext: "webp" };
+  return null;
+}
+
+/** Pesan galat (string) atau {tipe, ext} bila file boleh diunggah. */
+async function periksaLogo(file) {
+  if (!file) return "Pilih file logo dulu.";
+  if (file.size === 0) return "File kosong.";
+  if (file.size > LOGO_MAKS_BYTE) return `Ukuran logo maksimal ${formatUkuran(LOGO_MAKS_BYTE)}.`;
+  const jenis = await kenaliGambar(file);
+  if (!jenis) return "Logo harus berupa gambar PNG, JPG, atau WebP (SVG tidak diterima).";
+  // Pastikan benar-benar bisa dibaca sebagai gambar (bukan hanya awalannya)
+  try {
+    const gambar = await createImageBitmap(file);
+    gambar.close();
+  } catch {
+    return "File gambar rusak atau tidak bisa dibaca.";
+  }
+  return jenis;
+}
+
+function kartuLogo(data, sesi) {
+  const pesan = el("div", { class: "peringatan peringatan-bahaya", role: "alert", hidden: true });
+  const pratinjau = el("img", { alt: "Logo sekolah saat ini", width: "56", height: "56" });
+  const keterangan = el("p", { class: "catatan-kecil" });
+  const input = el("input", { type: "file", id: idUnik("logo"), accept: "image/png,image/jpeg,image/webp", class: "sr-only" });
+  const tombolPilih = el("label", { class: "tombol tombol-sekunder tombol-kecil", for: input.id }, ikon("unggah", 16), el("span", { text: "Pilih logo" }));
+  const tombolHapus = el("button", { type: "button", class: "tombol tombol-hantu tombol-kecil", on: { click: () => hapusLogo() } }, ikon("sampah", 16), "Hapus logo");
+  let sibuk = false;
+
+  function gambar() {
+    const url = urlLogo(data.unit.logo);
+    pasangGambarLogo(pratinjau, url);
+    keterangan.textContent = url ? "Logo sekolah sedang dipakai." : "Belum ada logo; memakai ikon bawaan aplikasi.";
+    tombolHapus.hidden = !url;
+    // Terapkan langsung di halaman ini
+    const logoSidebar = document.getElementById("logo-sidebar");
+    if (logoSidebar) pasangGambarLogo(logoSidebar, url);
+    pasangFavicon(url);
+  }
+
+  function tampilkanPesan(teks) {
+    isi(pesan, ikon("peringatan", 18), el("span", { text: teks }));
+    pesan.hidden = false;
+  }
+
+  function setSibuk(v) {
+    sibuk = v;
+    input.disabled = v;
+    tombolHapus.disabled = v;
+    tombolPilih.classList.toggle("nonaktif", v);
+  }
+
+  /** Simpan path logo baru (atau null) ke unit; true bila berhasil. */
+  async function simpanPath(path) {
+    const { data: hasil, error } = await supabase.from("unit").update({ logo: path }).eq("id", sesi.unit_id).select("id");
+    if (error || !hasil?.length) {
+      tampilkanPesan(error ? pesanGalat(error, "Logo gagal disimpan.") : "Anda tidak punya hak mengubah logo sekolah.");
+      return false;
+    }
+    return true;
+  }
+
+  /** Hapus file lama; gagal hanya diberitahukan (file tidak dipakai lagi). */
+  async function hapusFile(path) {
+    if (!path) return;
+    const { error } = await supabase.storage.from(BUCKET_LOGO).remove([path]);
+    if (error) {
+      console.error(error);
+      toast("Logo lama belum terhapus dari penyimpanan. Tidak berbahaya, hanya memakai sedikit ruang.");
+    }
+  }
+
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || sibuk) return;
+    pesan.hidden = true;
+    setSibuk(true);
+    try {
+      const hasil = await periksaLogo(file);
+      if (typeof hasil === "string") return tampilkanPesan(hasil);
+
+      const lama = data.unit.logo;
+      const path = `${sesi.unit_id}/logo-${crypto.randomUUID()}.${hasil.ext}`;
+      const { error } = await supabase.storage.from(BUCKET_LOGO).upload(path, file, {
+        contentType: hasil.tipe,
+        cacheControl: "31536000", // nama file selalu baru, aman disimpan lama
+        upsert: false,
+      });
+      if (error) return tampilkanPesan(pesanGalat(error, "Logo gagal diunggah."));
+
+      if (!(await simpanPath(path))) {
+        await hapusFile(path); // batal: jangan tinggalkan file yatim
+        return;
+      }
+      data.unit.logo = path;
+      gambar();
+      await hapusFile(lama);
+      toast("Logo sekolah berhasil diganti.", "sukses");
+    } finally {
+      setSibuk(false);
+    }
+  });
+
+  async function hapusLogo() {
+    if (sibuk || !data.unit.logo) return;
+    const ya = await konfirmasi({
+      judul: "Hapus logo sekolah?",
+      pesan: "Halaman Masuk, sidebar, dan ikon tab akan kembali memakai ikon bawaan aplikasi.",
+      tombol: "Hapus logo",
+      bahaya: true,
+    });
+    if (!ya) return;
+    pesan.hidden = true;
+    setSibuk(true);
+    try {
+      const lama = data.unit.logo;
+      if (!(await simpanPath(null))) return;
+      data.unit.logo = null;
+      gambar();
+      await hapusFile(lama);
+      toast("Logo dihapus. Sekarang memakai ikon bawaan.", "sukses");
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  gambar();
+
+  return el(
+    "section",
+    { class: "kartu", "aria-labelledby": "judul-logo" },
+    el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-logo", text: "Logo sekolah" })),
+    el(
+      "div",
+      { class: "kartu-isi" },
+      pesan,
+      el("div", { class: "logo-pratinjau" }, pratinjau, keterangan),
+      el("div", { class: "grup-aksi" }, input, tombolPilih, tombolHapus),
+      el("p", { class: "bidang-bantuan", text: `PNG, JPG, atau WebP, maksimal ${formatUkuran(LOGO_MAKS_BYTE)}. Sebaiknya persegi (misalnya 256 × 256 piksel). Tampil di halaman Masuk, sidebar, dan ikon tab browser.` }),
     ),
   );
 }

@@ -64,7 +64,7 @@ function hentikan(pesan) {
 
 const env = pilihLingkungan(location);
 if (!env) {
-  hentikan("Alamat ini bukan alamat resmi Arsip Digital SMK Al Falah. Buka aplikasi dari alamat resminya.");
+  hentikan("Alamat ini bukan alamat resmi aplikasi Arsip Digital. Buka aplikasi dari alamat resminya.");
 }
 if (env.url.includes("ganti-") || !env.kunci.startsWith("sb_publishable_")) {
   hentikan("Aplikasi belum selesai disiapkan. Silakan hubungi Master Admin sekolah.");

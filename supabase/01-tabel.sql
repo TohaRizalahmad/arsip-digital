@@ -24,7 +24,8 @@ begin;
 -- ---------------------------------------------------------------------
 create table public.unit (
   id          uuid primary key default gen_random_uuid(),
-  nama        text not null check (char_length(nama) between 1 and 150),
+  -- Boleh kosong: tampilan lalu memakai nama bawaan "Arsip Digital"
+  nama        text not null default '' constraint unit_nama_panjang check (char_length(nama) <= 150),
   jenjang     text not null check (jenjang in ('SMK', 'SMP', 'Yayasan')),
   alamat      text check (char_length(alamat) <= 500),
   logo        text check (char_length(logo) <= 300),   -- path logo di storage

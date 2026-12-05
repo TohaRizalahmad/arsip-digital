@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 06-kategori-awal.sql — Kategori awal & lokasi fisik contoh
---                         untuk unit SMK Al Falah Rumbia
+--                         untuk unit pertama (satu-satunya unit)
 --
 -- * 9 kategori utama + sub-kategori sesuai docs/rancangan.md.
 -- * 3 lokasi fisik contoh (boleh diubah/dihapus Operator di Pengaturan).
@@ -23,11 +23,11 @@ do $$
 declare
   v_jumlah integer;
 begin
-  select count(*) into v_jumlah from public.unit where nama = 'SMK Al Falah Rumbia';
+  select count(*) into v_jumlah from public.unit;
   if v_jumlah = 0 then
-    raise exception 'Unit "SMK Al Falah Rumbia" belum ada. Jalankan 05-data-awal.sql dulu.';
+    raise exception 'Belum ada unit. Jalankan 05-data-awal.sql dulu.';
   elsif v_jumlah > 1 then
-    raise exception 'Ada % unit bernama "SMK Al Falah Rumbia". Rapikan dulu tabel unit.', v_jumlah;
+    raise exception 'Ada % unit. File ini hanya untuk instalasi dengan satu unit.', v_jumlah;
   end if;
 end
 $$;
@@ -36,7 +36,7 @@ $$;
 -- 1. Kategori utama
 -- =====================================================================
 with u as (
-  select id from public.unit where nama = 'SMK Al Falah Rumbia'
+  select id from public.unit
 ),
 data (nama, urutan) as (
   values
@@ -59,7 +59,7 @@ on conflict on constraint kategori_nama_unik do nothing;
 -- 2. Sub-kategori (induk dicari dari nama kategori utama di unit ini)
 -- =====================================================================
 with u as (
-  select id from public.unit where nama = 'SMK Al Falah Rumbia'
+  select id from public.unit
 ),
 data (induk, nama, urutan) as (
   values
@@ -132,7 +132,7 @@ on conflict on constraint kategori_nama_unik do nothing;
 -- 3. Lokasi fisik contoh
 -- =====================================================================
 with u as (
-  select id from public.unit where nama = 'SMK Al Falah Rumbia'
+  select id from public.unit
 ),
 data (lemari, rak, box, keterangan) as (
   values

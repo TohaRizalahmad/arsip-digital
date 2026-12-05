@@ -8,12 +8,14 @@
 
 begin;
 
--- Unit pertama
+-- Unit pertama — hanya bila belum ada unit sama sekali.
+-- Nama sengaja KOSONG: diisi Master Admin di Pengaturan -> Profil
+-- sekolah (sampai diisi, aplikasi menampilkan "Arsip Digital").
+-- Jenjang bawaan SMK; ganti di SQL Editor bila klien SMP / Yayasan:
+--   update public.unit set jenjang = 'SMP';
 insert into public.unit (nama, jenjang)
-select 'SMK Al Falah Rumbia', 'SMK'
-where not exists (
-  select 1 from public.unit where nama = 'SMK Al Falah Rumbia'
-);
+select '', 'SMK'
+where not exists (select 1 from public.unit);
 
 -- Pengaturan bawaan untuk setiap unit yang belum punya
 insert into public.pengaturan (unit_id)

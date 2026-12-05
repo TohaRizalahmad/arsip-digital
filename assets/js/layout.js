@@ -8,6 +8,7 @@
 import { el, isi, ikon, inisial, labelRole, tampilkanPesanKilat, tombolTema, idUnik } from "./utils.js";
 import { bolehBuka, keluar } from "./auth.js";
 import { BANTUAN_HALAMAN, untukPeran } from "./bantuan-isi.js";
+import { NAMA_APLIKASI, judulTab, pasangFavicon, pasangGambarLogo, pasangKaki, urlLogo } from "./identitas.js";
 
 const MENU = [
   {
@@ -53,7 +54,9 @@ export function pasangLayout(sesi, { halaman, judul }) {
   buatSidebar(sesi, halaman);
   buatTopbar(sesi, judul);
   pasangBantuan(halaman, sesi.peran);
-  document.title = `${judul} · Arsip Digital`;
+  document.title = judulTab(judul, sesi.unit_nama);
+  pasangFavicon(urlLogo(sesi.unit_logo));
+  pasangKaki(sesi.unit_nama);
   document.body.classList.add("siap");
   tampilkanPesanKilat();
 }
@@ -83,15 +86,23 @@ function buatSidebar(sesi, halamanAktif) {
     }
   }
 
+  // Nama & logo sekolah dari Pengaturan; kosong -> bawaan aplikasi
+  const logo = el("img", { class: "logo-gambar", id: "logo-sidebar", alt: "", width: "40", height: "40" });
+  pasangGambarLogo(logo, urlLogo(sesi.unit_logo));
   sidebar.replaceChildren(
     el(
       "div",
       { class: "sidebar-brand" },
-      el("img", { class: "logo-gambar", src: "assets/img/logo-smk.png", alt: "", width: "40", height: "40" }),
-      el("div", {}, el("strong", { text: "E-Arsip" }), el("small", { text: sesi.unit_nama ?? "Arsip Digital" })),
+      logo,
+      el(
+        "div",
+        {},
+        el("strong", { text: NAMA_APLIKASI }),
+        sesi.unit_nama ? el("small", { id: "nama-sekolah-sidebar", text: sesi.unit_nama }) : null,
+      ),
     ),
     nav,
-    el("div", { class: "sidebar-kaki", text: "Arsip Digital" }),
+    el("div", { class: "sidebar-kaki", text: NAMA_APLIKASI }),
   );
 
   // Sidebar HP

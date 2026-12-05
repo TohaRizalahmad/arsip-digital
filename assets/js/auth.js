@@ -34,7 +34,7 @@ export const HAK_HALAMAN = {
   "laporan-bug": SEMUA,
 };
 
-const KOLOM_PROFIL = "id, unit_id, nama_lengkap, jabatan, peran, aktif, wajib_ganti_password, unit(nama)";
+const KOLOM_PROFIL = "id, unit_id, nama_lengkap, jabatan, peran, aktif, wajib_ganti_password, unit(nama, logo)";
 
 // Pesan untuk halaman login (?pesan=...). Hanya kode dari daftar ini.
 export const PESAN_LOGIN = {
@@ -77,8 +77,10 @@ export async function ambilSesi() {
   return {
     id: profil.id,
     unit_id: profil.unit_id,
-    // unit(nama) null bila masih wajib ganti password (RLS unit menolak)
-    unit_nama: profil.unit?.nama ?? null,
+    // unit(...) null bila masih wajib ganti password (RLS unit menolak).
+    // Nama kosong -> null (tampilan memakai nama aplikasi bawaan).
+    unit_nama: typeof profil.unit?.nama === "string" ? profil.unit.nama.trim() || null : null,
+    unit_logo: profil.unit?.logo ?? null,
     nama_lengkap: profil.nama_lengkap,
     jabatan: profil.jabatan,
     peran: profil.peran,

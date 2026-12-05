@@ -1814,6 +1814,28 @@
   align-items: start;
 }
 
+/* Kolom berisi beberapa kartu bertumpuk (Profil sekolah + Logo) */
+.tumpuk {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.kartu-isi .logo-pratinjau {
+  margin-bottom: 12px;
+}
+
+/* Tombol pilih file: <label> untuk <input type="file"> yang disembunyikan */
+input.sr-only:focus-visible + label.tombol {
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+label.tombol.nonaktif {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .form-unit .tombol[type="submit"] {
   margin-top: 4px;
 }
@@ -1923,7 +1945,7 @@
    Batch 1: logo, pengalih tema, bantuan, tampilan HP
    ===================================================================== */
 
-/* --- Logo (ganti file assets/img/logo-smk.png untuk mengganti logo) --- */
+/* --- Logo sekolah (dari Pengaturan -> Profil sekolah; bawaan: assets/img/ikon-aplikasi.svg) --- */
 .logo-gambar {
   flex: none;
   width: 40px;

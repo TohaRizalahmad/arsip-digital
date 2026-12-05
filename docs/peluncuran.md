@@ -43,7 +43,7 @@ Kerjakan **berurutan**. Centang `[x]` setiap langkah yang selesai. Bila ada yang
 | 9 | Aktifkan GitHub Pages | github.com |
 | 10 | Uji akhir di produksi | Browser |
 | 11 | Jadwal backup | — |
-| 12 | Mengganti logo (bila perlu) | VS Code |
+| 12 | Isi nama sekolah & logo | Aplikasi (Pengaturan) |
 | 13 | Pindah ke domain sendiri (sebelum arsip asli diunggah) | Registrar domain, github.com, Dashboard arsip-prod, VS Code |
 
 ---
@@ -114,17 +114,18 @@ Catatan:
 ### 4b. Verifikasi
 
 1. **New query** baru → tempel isi `supabase/prod-verifikasi.sql` → **Run**.
-2. Hasilnya tabel 27 baris dengan kolom **status**.
-3. [ ] Semua baris **OK**, kecuali baris 26–27 yang berstatus **INFO**.
+2. Hasilnya tabel 31 baris dengan kolom **status**.
+3. [ ] Semua baris **OK**, kecuali baris 26, 27, dan 31 yang berstatus **INFO**.
    - Baris 26 (Master Admin aktif) = `0` untuk sekarang. Setelah langkah 7 harus `2`.
    - Baris 27 (akun tanpa profil) harus `0`.
+   - Baris 31 (nama sekolah) = `(kosong)` untuk klien baru. Setelah langkah 12 menjadi `terisi`.
 4. Bila ada **GAGAL**: jangan lanjut. Simpan tangkapan layar hasilnya (tanpa data pribadi) dan periksa bersama pengembang.
 
 Baris 16 (RLS otomatis) GAGAL berarti pengaturan "Enable RLS on new tables automatically" belum ON (langkah 1.3). Aktifkan, lalu jalankan verifikasi lagi.
 
 ### 4c. Advisor
 
-- [ ] **Advisors → Security Advisor**: tidak ada error merah. Peringatan yang sudah diketahui dan memang disengaja sama dengan di arsip-dev (misalnya fungsi `pengumuman_login` yang boleh dipanggil tanpa login, dan *leaked password protection* di paket Free).
+- [ ] **Advisors → Security Advisor**: tidak ada error merah. Peringatan yang sudah diketahui dan memang disengaja sama dengan di arsip-dev (misalnya fungsi `pengumuman_login` dan `identitas_login` yang boleh dipanggil tanpa login, bucket `logo` yang publik, dan *leaked password protection* di paket Free).
 
 ## 5. Secret `ALLOWED_ORIGINS`
 
@@ -165,7 +166,7 @@ Sekolah wajib punya **minimal dua** Master Admin supaya tidak terkunci bila satu
    ```sql
    insert into public.profiles (id, unit_id, nama_lengkap, jabatan, peran, wajib_ganti_password)
    select u.id,
-          (select id from public.unit where nama = 'SMK Al Falah Rumbia'),
+          (select id from public.unit),
           'Nama Lengkap', 'Jabatan', 'operator', false
    from auth.users u
    where u.email = 'email-master-admin@contoh.sch.id';
@@ -233,7 +234,7 @@ Selama nilai prod masih placeholder, halaman di GitHub Pages hanya menampilkan "
 
 Buka `https://toharizalahmad.github.io/arsip-digital/` di Chrome (jendela biasa) dan di HP.
 
-- [ ] Halaman Masuk tampil, logo benar, tidak ada pesan "belum selesai disiapkan".
+- [ ] Halaman Masuk tampil tanpa pesan "belum selesai disiapkan". Nama & logo sekolah sesuai langkah 12 (sebelum diisi: "Arsip Digital" dengan ikon bawaan).
 - [ ] **F12 → Console**: tidak ada error merah (terutama *Content Security Policy* atau *CORS*).
 - [ ] Master Admin pertama bisa masuk; Dashboard tampil.
 - [ ] Tambah 1 arsip contoh dengan file PDF kecil (judul diawali `CONTOH-`, bukan dokumen asli).
@@ -266,16 +267,38 @@ Jadwal yang disarankan (penanggung jawab: Master Admin):
 - [ ] Penanggung jawab backup sudah ditentukan.
 - [ ] Pengingat jadwal sudah dibuat (kalender sekolah/HP).
 
-## 12. Mengganti logo
+## 12. Isi nama sekolah & logo
 
-Semua logo (sidebar, halaman Masuk, Pengaturan, ikon tab) memakai **satu file**: `assets/img/logo-smk.png`.
+Nama dan logo sekolah **tidak** ditulis di kode, supaya satu kode bisa dipakai banyak sekolah (masing-masing dengan proyek Supabase dan alamat web sendiri). Keduanya diisi Master Admin lewat aplikasi dan disimpan di tabel `unit`.
 
-1. Siapkan logo **PNG**, **persegi**, minimal **256 × 256 piksel**, sebaiknya latar transparan, ukuran file kecil (di bawah 200 KB).
-2. Beri nama persis `logo-smk.png`, timpa file lama di `assets/img/`.
-3. Cek di Live Server (tema terang dan gelap).
-4. Commit dan push. Tunggu GitHub Pages memperbarui (1–3 menit), lalu muat ulang dengan **Ctrl+F5**.
+Untuk klien baru, unit awal sengaja dibuat **tanpa nama**. Sampai diisi, semua tempat hanya menampilkan **"Arsip Digital"** dengan ikon bawaan aplikasi.
 
-Jangan memakai logo dari alamat web lain: aturan keamanan halaman (CSP) hanya mengizinkan gambar dari repo ini.
+1. Masuk sebagai Master Admin → **Pengaturan → Profil sekolah**.
+2. Isi **Nama sekolah** (misalnya nama resmi sesuai NPSN) dan **Alamat** → **Simpan**.
+3. Di kartu **Logo sekolah** → **Pilih logo**:
+   - **PNG, JPG, atau WebP**, maksimal **1 MB**. SVG tidak diterima.
+   - Sebaiknya **persegi**, minimal **256 × 256 piksel**, latar transparan.
+4. Muat ulang halaman. Cek:
+   - [ ] Sidebar, judul tab, footer, dan ikon tab memakai nama & logo baru.
+   - [ ] Keluar, lalu halaman **Masuk** menampilkan nama & logo yang sama.
+   - [ ] **Laporan**: judul cetak dan ekspor Excel memakai nama sekolah.
+5. [ ] Jalankan lagi `prod-verifikasi.sql`: baris 31 = `terisi`.
+
+Catatan:
+
+- Logo lama otomatis dihapus saat diganti. Tombol **Hapus logo** mengembalikan ikon bawaan.
+- Logo disimpan di bucket `logo` yang **publik** (perlu, karena tampil di halaman Masuk sebelum login). Jangan mengunggah apa pun selain logo ke sana. Hanya Master Admin yang bisa mengunggah, mengganti, dan menghapusnya.
+- Bila ada lebih dari satu unit di database, halaman Masuk sengaja menampilkan tampilan bawaan (tidak memilih salah satu sekolah).
+- Jenjang unit awal adalah `SMK`. Untuk klien SMP / Yayasan, ubah lewat SQL Editor: `update public.unit set jenjang = 'SMP';`
+
+### 12a. Proyek yang sudah berjalan sebelum fitur ini (misalnya arsip-prod saat ini)
+
+`prod-gabungan.sql` hanya untuk proyek kosong. Untuk proyek yang sudah berisi:
+
+1. Pastikan nama proyek benar di pojok kiri atas dashboard.
+2. **SQL Editor** → tempel isi `supabase/17-identitas-unit.sql` → **Run** → harus *Success*. Nama unit yang sudah ada **tidak** berubah.
+3. Jalankan `prod-verifikasi.sql`: semua OK (baris 31 = `terisi`).
+4. Setelah kode baru terbit di GitHub Pages, unggah logo lewat **Pengaturan → Profil sekolah** (logo lama di kode sudah dihapus; sebelum diunggah tampil ikon bawaan).
 
 ---
 

@@ -5,6 +5,7 @@
 import { el, ikon, pasangLihatPassword, tombolTema } from "../utils.js";
 import { supabase } from "../supabase.js";
 import { pasangPengumumanLogin } from "../pengumuman.js";
+import { judulTab, namaSekolah, pasangFavicon, pasangGambarLogo, teksKaki, urlLogo } from "../identitas.js";
 import { ambilSesi, masuk, tandaiPerluCatatLogin, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
 const param = new URLSearchParams(location.search);
@@ -28,6 +29,24 @@ supabase
     if (error) return console.error(error);
     pasangPengumumanLogin(document.getElementById("pengumuman-login"), data);
   });
+
+// --- Nama & logo sekolah (fungsi publik: hanya nama & path logo) ---
+// Gagal / kosong -> tetap tampilan bawaan "Arsip Digital".
+supabase.rpc("identitas_login").then(({ data, error }) => {
+  if (error) return console.error(error);
+  const baris = Array.isArray(data) ? data[0] : null;
+  const nama = namaSekolah(baris?.nama);
+  const logo = urlLogo(baris?.logo);
+  const elNama = document.getElementById("nama-sekolah-login");
+  elNama.textContent = nama ?? "";
+  elNama.hidden = !nama;
+  document.getElementById("kaki-login").textContent = teksKaki(nama);
+  document.title = judulTab("Masuk", nama);
+  if (logo) {
+    pasangGambarLogo(document.getElementById("logo-login"), logo);
+    pasangFavicon(logo);
+  }
+});
 
 // Sudah login -> langsung ke tujuan (gagal koneksi: tetap tampilkan form)
 try {

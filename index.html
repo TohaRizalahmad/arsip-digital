@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co https://nhjsoiblsgijwdwmftsy.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://gcwvdifeulpnsblxpbcs.supabase.co https://nhjsoiblsgijwdwmftsy.supabase.co; connect-src 'self' https://gcwvdifeulpnsblxpbcs.supabase.co https://nhjsoiblsgijwdwmftsy.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
-  <title>Masuk · Arsip Digital SMK Al Falah</title>
-  <link rel="icon" type="image/png" href="assets/img/logo-smk.png">
+  <title>Masuk · Arsip Digital</title>
+  <link rel="icon" type="image/svg+xml" href="assets/img/ikon-aplikasi.svg">
   <script src="assets/js/tema.js"></script>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/components.css">
@@ -17,17 +17,20 @@
   <link rel="modulepreload" href="assets/js/utils.js">
   <link rel="modulepreload" href="assets/js/supabase.js">
   <link rel="modulepreload" href="assets/js/pengumuman.js">
+  <link rel="modulepreload" href="assets/js/identitas.js">
   <link rel="modulepreload" href="assets/js/auth.js">
   <!-- preload:akhir -->
+
 </head>
 <body class="halaman-login">
   <main class="login">
     <section class="login-brand" aria-label="Tentang aplikasi">
       <div class="merek">
-        <img class="logo-gambar" src="assets/img/logo-smk.png" alt="" width="44" height="44">
+        <!-- Logo & nama sekolah diisi login.js dari identitas_login() -->
+        <img class="logo-gambar" id="logo-login" src="assets/img/ikon-aplikasi.svg" alt="" width="44" height="44">
         <div>
-          <strong>E-Arsip</strong>
-          <small>SMK Al Falah Rumbia</small>
+          <strong>Arsip Digital</strong>
+          <small id="nama-sekolah-login" hidden></small>
         </div>
       </div>
 
@@ -50,7 +53,7 @@
         </ul>
       </div>
 
-      <p class="kaki">© SMK Al Falah Rumbia · Arsip Digital</p>
+      <p class="kaki" id="kaki-login">Arsip Digital</p>
     </section>
 
     <section class="login-form-wrap" id="wadah-form">

@@ -10,6 +10,7 @@
 
 import { wajibLogin, bisaUbahArsip, bisaHapusArsip } from "../auth.js";
 import { pasangLayout, pasangBantuan } from "../layout.js";
+import { judulTab } from "../identitas.js";
 import { supabase, panggilFungsi, ORIGIN_SUPABASE } from "../supabase.js";
 import { NAMA_TIPE, ambilKategori, ambilLokasi, kalimatAksi, labelLokasi, petaKategori, pesanGalat, pindahkanKeSampah } from "../data.js";
 import { el, isi, ikon, formatTanggal, formatUkuran, formatWaktu, konfirmasi, simpanPesanKilat, toast, labelRole, lencanaSifat, tampilanKosong } from "../utils.js";
@@ -73,7 +74,7 @@ async function mulai(sesi) {
   const bolehRiwayat = sesi.peran === "operator" || sesi.peran === "kepsek";
   const nama = await ambilNama([a.dibuat_oleh, a.diubah_oleh, a.dihapus_oleh]);
 
-  document.title = `${a.judul} · Arsip Digital`;
+  document.title = judulTab(a.judul, sesi.unit_nama);
   const kat = petaKategori(kategori);
   const k = kat.cari(a.kategori_id);
   const utama = kat.utama(a.kategori_id);

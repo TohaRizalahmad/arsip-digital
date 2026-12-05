@@ -9,7 +9,7 @@
 -- JANGAN aktifkan GitHub Pages dulu. Salin hasilnya dan periksa
 -- bersama pengembang.
 --
--- Angka harapan diambil dari file 01-16. Bila ada migrasi baru,
+-- Angka harapan diambil dari file 01-17. Bila ada migrasi baru,
 -- sesuaikan angka di file ini.
 -- =====================================================================
 
@@ -47,7 +47,8 @@ fungsi_harap(nama) as (
          ('public.jaga_operator_aktif'), ('public.jaga_tingkat_kategori'),
          ('public.jaga_unit_relasi_arsip'), ('public.jaga_unit_relasi_kategori'),
          ('public.lindungi_kolom_profil'), ('public.login_perangkat_terakhir'),
-         ('public.pengumuman_login'), ('public.ringkasan_penyimpanan')
+         ('public.pengumuman_login'), ('public.ringkasan_penyimpanan'),
+         ('public.identitas_login'), ('public.jaga_logo_unit')
 ),
 trigger_harap(nama, tabel) as (
   values ('buat_profil_setelah_user_dibuat', 'auth.users'),
@@ -62,7 +63,8 @@ trigger_harap(nama, tabel) as (
          ('jaga_kolom_pengumuman', 'public.pengumuman'),
          ('catat_log_pengumuman', 'public.pengumuman'),
          ('jaga_laporan_bug', 'public.laporan_bug'),
-         ('catat_log_laporan_bug', 'public.laporan_bug')
+         ('catat_log_laporan_bug', 'public.laporan_bug'),
+         ('jaga_logo_unit', 'public.unit')
 ),
 trigger_ada as (
   -- Nama schema ditulis eksplisit (regclass::text membuang "public.")
@@ -74,7 +76,8 @@ trigger_ada as (
 ),
 policy_storage_harap(nama) as (
   values ('arsip_file_select'), ('arsip_file_insert'), ('arsip_file_delete'),
-         ('bug_file_select'), ('bug_file_insert'), ('bug_file_delete')
+         ('bug_file_select'), ('bug_file_insert'), ('bug_file_delete'),
+         ('logo_file_select'), ('logo_file_insert'), ('logo_file_delete')
 ),
 hasil(no, cek, harapan, nilai) as (
   -- ---------------------------------------------------------------- tabel & RLS
@@ -110,9 +113,9 @@ hasil(no, cek, harapan, nilai) as (
   select 8, 'Jumlah policy di tabel public', '25',
     (select count(*) from pg_policies where schemaname = 'public')::text
   union all
-  select 9, 'Policy storage arsip & bug', '6 dari 6',
+  select 9, 'Policy storage arsip, bug & logo', '9 dari 9',
     (select count(*) from pg_policies p join policy_storage_harap h on h.nama = p.policyname
-     where p.schemaname = 'storage' and p.tablename = 'objects')::text || ' dari 6'
+     where p.schemaname = 'storage' and p.tablename = 'objects')::text || ' dari 9'
   union all
   select 10, 'Policy dengan aturan "true" (terbuka untuk semua)', '0',
     (select count(*) from pg_policies
@@ -142,33 +145,33 @@ hasil(no, cek, harapan, nilai) as (
            = array['image/jpeg', 'image/png']
      from storage.buckets b where b.id = 'bug'), false)::text
   union all
-  select 14, 'Bucket yang public', '0',
-    (select count(*) from storage.buckets where public)::text
+  select 14, 'Bucket public selain logo', '0',
+    (select count(*) from storage.buckets where public and id <> 'logo')::text
 
   -- ---------------------------------------------------------------- trigger
   union all
-  select 15, 'Trigger aplikasi ada & aktif', '13 dari 13',
+  select 15, 'Trigger aplikasi ada & aktif', '14 dari 14',
     (select count(*) from trigger_harap h
-     join trigger_ada t on t.tgname = h.nama and t.tabel = h.tabel and t.tgenabled <> 'D')::text || ' dari 13'
+     join trigger_ada t on t.tgname = h.nama and t.tabel = h.tabel and t.tgenabled <> 'D')::text || ' dari 14'
   union all
   select 16, 'Event trigger ensure_rls (RLS otomatis) aktif', 'true',
     coalesce((select evtenabled <> 'D' from pg_event_trigger where evtname = 'ensure_rls'), false)::text
 
   -- ---------------------------------------------------------------- fungsi
   union all
-  select 17, 'Fungsi aplikasi lengkap', '23 dari 23',
+  select 17, 'Fungsi aplikasi lengkap', '25 dari 25',
     (select count(*) from fungsi_harap h
-     where exists (select 1 from fungsi_app f where f.nspname || '.' || f.proname = h.nama))::text || ' dari 23'
+     where exists (select 1 from fungsi_app f where f.nspname || '.' || f.proname = h.nama))::text || ' dari 25'
   union all
   select 18, 'Fungsi security definer tanpa search_path tetap', '0',
     (select count(*) from fungsi_app
      where prosecdef
        and not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'search_path=%'))::text
   union all
-  select 19, 'Fungsi yang bisa dipanggil anon (selain pengumuman_login)', '0',
+  select 19, 'Fungsi yang bisa dipanggil anon (selain pengumuman_login & identitas_login)', '0',
     (select count(*) from fungsi_app
      where has_function_privilege('anon', oid, 'EXECUTE')
-       and nspname || '.' || proname <> 'public.pengumuman_login')::text
+       and nspname || '.' || proname not in ('public.pengumuman_login', 'public.identitas_login'))::text
   union all
   select 20, 'pengumuman_login bisa dipanggil anon (halaman Masuk)', 'true',
     coalesce((select has_function_privilege('anon', oid, 'EXECUTE')
@@ -207,6 +210,28 @@ hasil(no, cek, harapan, nilai) as (
   union all
   select 27, 'Akun di Auth tanpa profil (info: harus 0)', 'info',
     (select count(*) from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id))::text
+
+  -- ---------------------------------------------------------------- identitas (17)
+  union all
+  select 28, 'Bucket logo: publik, 1 MB, PNG/JPG/WebP (tanpa SVG)', 'true',
+    coalesce((select b.public
+       and b.file_size_limit = 1048576
+       and (select array_agg(m order by m) from unnest(b.allowed_mime_types) m)
+           = array['image/jpeg', 'image/png', 'image/webp']
+     from storage.buckets b where b.id = 'logo'), false)::text
+  union all
+  select 29, 'identitas_login bisa dipanggil anon (halaman Masuk)', 'true',
+    coalesce((select has_function_privilege('anon', oid, 'EXECUTE')
+     from fungsi_app where nspname = 'public' and proname = 'identitas_login'), false)::text
+  union all
+  select 30, 'Policy storage logo yang berlaku untuk anon / public', '0',
+    (select count(*) from pg_policies
+     where schemaname = 'storage' and policyname like 'logo_file_%'
+       and ('anon' = any (roles) or 'public' = any (roles)))::text
+  union all
+  select 31, 'Nama sekolah (info: kosong = belum diisi di Pengaturan)', 'info',
+    coalesce((select case when nama = '' then '(kosong)' else 'terisi' end
+              from public.unit limit 1), '-')
 )
 select
   no,

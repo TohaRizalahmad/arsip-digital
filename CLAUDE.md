@@ -30,6 +30,7 @@ Baca `docs/rancangan.md` sebelum mengerjakan apa pun. Dokumen itu adalah acuan u
 ## Konektor Supabase (MCP)
 - Konektor Supabase hanya boleh dipakai untuk proyek **arsip-dev** (ref `gcwvdifeulpnsblxpbcs`). Jangan pernah menjalankan perintah ke proyek lain, termasuk **arsip-prod** (ref `nhjsoiblsgijwdwmftsy`), kecuali Toha memberi izin baru secara tertulis di chat untuk langkah tertentu.
 - Riwayat: izin Tahap 10 untuk arsip-prod (prod-gabungan.sql, deploy `kelola-user` & `unduh`, prod-verifikasi.sql + cek md5, membaca URL & publishable key) **SELESAI dan sudah tidak berlaku** (5 Desember 2026). Secret `ALLOWED_ORIGINS` diisi Toha lewat Dashboard. Izin itu tidak boleh dipakai lagi.
+- Riwayat: izin migrasi 17 untuk arsip-prod (`17-identitas-unit.sql` + `prod-verifikasi.sql`, semua cek OK, nama unit tidak diubah) **SELESAI dan sudah tidak berlaku** (5 Desember 2026). Izin itu tidak boleh dipakai lagi.
 - Bila nanti ada izin baru untuk arsip-prod: sebutkan project ref sebelum setiap langkah dan tunggu persetujuan Toha; jangan membuat user dan jangan menjalankan apa pun dari `supabase/dev-only/` di sana.
 - Sebelum menjalankan SQL atau deploy Edge Function, tunjukkan dulu ringkasan isinya dan potensi risikonya, lalu tunggu persetujuan Toha.
 - Jangan pernah menampilkan, menyalin, atau menulis secret key / service_role key ke file atau chat.

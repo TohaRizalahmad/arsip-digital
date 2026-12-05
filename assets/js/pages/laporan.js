@@ -36,6 +36,11 @@ if (sesi) {
   mulai(sesi);
 }
 
+/** "Laporan Arsip <nama sekolah>", atau "Laporan Arsip" bila nama kosong. */
+function judulLaporan() {
+  return ["Laporan Arsip", sesi.unit_nama].filter(Boolean).join(" ");
+}
+
 /** Semua arsip aktif (bukan Tempat Sampah) satu tahun. */
 function ambilArsipTahun(tahun) {
   return ambilSemua(() =>
@@ -161,7 +166,7 @@ async function mulai(sesi) {
     const keterangan = teksFilter();
     document.getElementById("sub-laporan").textContent = `Rekap arsip ${keterangan}.`;
     document.getElementById("judul-cetak").textContent =
-      `Laporan Arsip ${sesi.unit_nama ?? ""} — ${keterangan} — dicetak ${formatTanggal(new Date().toISOString())}`;
+      `${judulLaporan()} — ${keterangan} — dicetak ${formatTanggal(new Date().toISOString())}`;
     document.getElementById("judul-bulan").textContent = `Arsip per bulan · ${tahun}`;
 
     gambarStatistik(data);
@@ -353,7 +358,7 @@ async function mulai(sesi) {
     const kb = (b) => Math.round((b / 1024) * 10) / 10;
     const tebal = (v) => ({ v, tebal: true });
     const kepala = [
-      [tebal(`Laporan Arsip ${sesi.unit_nama ?? ""}`.trim())],
+      [tebal(judulLaporan())],
       [teksFilter()],
       [`Dibuat ${formatTanggal(new Date().toISOString())}`],
       [],

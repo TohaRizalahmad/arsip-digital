@@ -420,7 +420,7 @@ commit;
 --
 -- insert into public.profiles (id, unit_id, nama_lengkap, jabatan, peran, wajib_ganti_password)
 -- select u.id,
---        (select id from public.unit where nama = 'SMK Al Falah Rumbia'),
+--        (select id from public.unit),  -- instalasi satu unit
 --        'Nama Operator', 'Operator', 'operator', false
 -- from auth.users u
 -- where u.email = 'email-operator@contoh.sch.id';
