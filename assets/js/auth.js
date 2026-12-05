@@ -135,20 +135,46 @@ export function jenisPerangkat() {
   return "desktop";
 }
 
+// Penanda "login ini belum dicatat" (sessionStorage, per tab). Isinya
+// hanya "1" — BUKAN token / profil. Dipasang halaman login, lalu
+// halaman tujuan yang mencatat setelah sesi terverifikasi, sehingga
+// user tidak menunggu pencatatan sebelum pindah halaman.
+const KUNCI_CATAT_LOGIN = "arsip-catat-login";
+
+/** Dipanggil halaman login tepat sebelum pindah ke halaman tujuan. */
+export function tandaiPerluCatatLogin() {
+  try {
+    sessionStorage.setItem(KUNCI_CATAT_LOGIN, "1");
+  } catch {
+    // sessionStorage diblokir: catat langsung (tanpa ditunggu)
+    catatLogin();
+  }
+}
+
+/** Catat login bila ada penanda dari halaman login (dipanggil wajibLogin). */
+function catatLoginBilaPerlu() {
+  let perlu = false;
+  try {
+    perlu = sessionStorage.getItem(KUNCI_CATAT_LOGIN) === "1";
+    if (perlu) sessionStorage.removeItem(KUNCI_CATAT_LOGIN);
+  } catch {
+    /* abaikan */
+  }
+  if (perlu) catatLogin();
+}
+
 /**
  * Catat login ke Log Aktivitas (maks. 1 kali / 5 menit per user, dijaga
- * database). Gagal mencatat tidak boleh menghalangi login, jadi galat
- * hanya ke console dan ditunggu paling lama 3 detik.
+ * database). Berjalan di belakang: gagal mencatat tidak menghalangi
+ * halaman, galat hanya ke console.
  */
-export async function catatLogin() {
-  try {
-    const panggil = supabase.rpc("catat_login", { p_perangkat: jenisPerangkat() }).then(({ error }) => {
+export function catatLogin() {
+  return supabase
+    .rpc("catat_login", { p_perangkat: jenisPerangkat() })
+    .then(({ error }) => {
       if (error) console.error(error);
-    });
-    await Promise.race([panggil, new Promise((r) => setTimeout(r, 3000))]);
-  } catch (err) {
-    console.error(err);
-  }
+    })
+    .catch((err) => console.error(err));
 }
 
 /** Keluar dari perangkat ini (sesi di server ikut dicabut), lalu ke halaman login. */
@@ -169,6 +195,13 @@ export async function keluar(kodePesan = null) {
  * Panggil paling awal di setiap halaman yang butuh login:
  *   const sesi = await wajibLogin("arsip");
  * Mengembalikan sesi, atau null bila halaman dialihkan.
+ *
+ * Urutan: sesi lokal (getSession, tanpa jaringan) -> belum login
+ * langsung dialihkan; sudah login -> profil SELALU dibaca ulang dari
+ * database (peran, aktif, wajib ganti password). Selama menunggu, yang
+ * tampil hanya kerangka loading (CSS body.app:not(.siap)) tanpa menu
+ * atau data, jadi tidak ada yang perlu "ditarik kembali" bila profil
+ * ternyata berubah. Data halaman baru dimuat setelah fungsi ini selesai.
  */
 export async function wajibLogin(halaman) {
   let sesi;
@@ -202,6 +235,9 @@ export async function wajibLogin(halaman) {
   supabase.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") location.replace("index.html?pesan=sesi-habis");
   });
+
+  // Login baru dari halaman Masuk: catat di belakang (tidak ditunggu)
+  catatLoginBilaPerlu();
 
   return sesi;
 }

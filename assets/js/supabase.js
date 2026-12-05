@@ -18,7 +18,8 @@
 // JANGAN PERNAH menaruh secret / service_role key di file front-end.
 //
 // Bila URL prod diganti, ganti juga di CSP (connect-src, dan img-src +
-// frame-src di arsip-detail.html) semua file .html. Lihat docs/peluncuran.md.
+// frame-src di arsip-detail.html) semua file .html, dan preconnect di
+// assets/js/tema.js. Lihat docs/peluncuran.md.
 // =====================================================================
 
 const LINGKUNGAN = {

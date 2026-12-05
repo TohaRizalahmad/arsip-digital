@@ -31,20 +31,15 @@ async function tampilkan(sesi) {
     history.replaceState(null, "", "dashboard.html");
   }
 
-  muatPengumuman();
-
   const tahunIni = new Date().getFullYear();
   const statistik = document.getElementById("statistik");
   const daftarKategori = document.getElementById("daftar-kategori");
   const tbody = document.getElementById("tabel-terbaru");
-  daftarKategori.replaceChildren(el("li", { class: "kosong", text: "Memuat…" }));
-  tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: "Memuat…" })));
-
-  // Kuota dimuat terpisah: bila fungsinya belum dibuat, bagian lain tetap tampil
-  const kuota = ambilRingkasanPenyimpanan().catch((err) => {
-    console.error(err);
-    return null;
-  });
+  // Kerangka loading selama data utama dimuat
+  statistik.replaceChildren(...Array.from({ length: 4 }, kartuKerangka));
+  daftarKategori.replaceChildren(...Array.from({ length: 4 }, () => el("li", { "aria-hidden": "true" }, kerangka("60%"), kerangka("100%", 8))));
+  tbody.replaceChildren(...Array.from({ length: 4 }, () => el("tr", { "aria-hidden": "true" }, el("td", { colspan: 4 }, kerangka("100%")))));
+  statistik.setAttribute("aria-busy", "true");
 
   // Hanya arsip yang boleh dilihat peran ini (RLS), dan bukan di Tempat Sampah
   let arsip;
@@ -67,6 +62,7 @@ async function tampilkan(sesi) {
     ]);
   } catch (err) {
     const pesan = pesanGalat(err, "Gagal memuat ringkasan arsip.");
+    statistik.removeAttribute("aria-busy");
     statistik.replaceChildren(el("div", { class: "peringatan peringatan-bahaya", role: "alert" }, ikon("peringatan", 18), el("span", { text: pesan })));
     daftarKategori.replaceChildren();
     tbody.replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "kosong", text: pesan })));
@@ -102,9 +98,9 @@ async function tampilkan(sesi) {
         },
   ];
 
-  const wadahKuota = el("div", { class: "kartu statistik" });
+  const wadahKuota = kartuKerangka();
   statistik.replaceChildren(...kartu.map(kartuStatistik), wadahKuota);
-  kuota.then((hasil) => wadahKuota.replaceWith(kartuKuota(hasil)));
+  statistik.removeAttribute("aria-busy");
 
   // --- Per kategori utama ---
   const hitung = new Map();
@@ -154,6 +150,35 @@ async function tampilkan(sesi) {
   } else {
     tbody.replaceChildren(...terbaru.map((a) => barisArsip(a, kat)));
   }
+
+  // --- Data pelengkap: dimuat SETELAH konten utama tampil ---
+  // Kuota terpisah: bila fungsinya gagal, bagian lain tetap tampil
+  ambilRingkasanPenyimpanan()
+    .catch((err) => {
+      console.error(err);
+      return null;
+    })
+    .then((hasil) => wadahKuota.replaceWith(kartuKuota(hasil)));
+  muatPengumuman();
+}
+
+/** Kerangka satu kartu statistik (dipakai selama memuat). */
+function kartuKerangka() {
+  return el(
+    "div",
+    { class: "kartu statistik", "aria-hidden": "true" },
+    el("span", { class: "statistik-ikon kerangka" }),
+    el("div", { class: "statistik-isi" }, kerangka("70%"), kerangka("45%", 24), kerangka("85%")),
+  );
+}
+
+/** Satu batang kerangka. */
+function kerangka(lebar, tinggi = 14) {
+  const b = el("span", { class: "kerangka" });
+  b.style.width = lebar;
+  b.style.height = `${tinggi}px`;
+  b.style.marginBottom = "8px";
+  return b;
 }
 
 /** Pengumuman aktif unit ini (maks. 3). Gagal dimuat -> tidak tampil. */

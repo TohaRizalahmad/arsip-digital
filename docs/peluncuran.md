@@ -194,10 +194,13 @@ Di VS Code:
 2. CSP di **semua** file `.html` (root dan `dev/`): ganti `https://ganti-ref-prod.supabase.co` dengan Project URL arsip-prod.
    - Cara cepat: VS Code → **Ctrl+Shift+H** (Replace in Files) → cari `https://ganti-ref-prod.supabase.co` → ganti → **Replace All**.
    - Di `arsip-detail.html` alamat itu muncul 3 kali (`img-src`, `frame-src`, `connect-src`); di halaman lain 1 kali.
-3. [ ] Pastikan pencarian `ganti-ref-prod` dan `GANTI_PUBLISHABLE_KEY_PROD` di file `.html` dan `assets/js/` sudah **0 hasil** (di `docs/` boleh ada, sebagai contoh).
-4. [ ] Pastikan tidak ada `sb_secret_` di file `.html` dan folder `assets/js/` (pencarian harus 0 hasil). Kata `sb_secret_` di `supabase/functions/` hanyalah nama awalan yang dicari kode, bukan kunci; biarkan.
-5. Uji sebentar di Live Server (`http://localhost:5500`): aplikasi tetap tersambung ke **arsip-dev**.
-6. Commit dan push ke `main`.
+3. `assets/js/tema.js`, bagian **Preconnect**: alamat arsip-prod (setelah `: ` pada baris `var asal = ...`) harus **sama persis** dengan `url` di `LINGKUNGAN.prod`.
+   - Bila berbeda, aplikasi tetap jalan, tetapi koneksi awal dibuka ke server yang salah sehingga halaman lebih lambat.
+   - Bila nanti URL Supabase prod diganti (misalnya pindah ke proyek baru), ubah **tiga tempat sekaligus**: `supabase.js`, CSP semua `.html`, dan `tema.js`.
+4. [ ] Pastikan pencarian `ganti-ref-prod` dan `GANTI_PUBLISHABLE_KEY_PROD` di file `.html` dan `assets/js/` sudah **0 hasil** (di `docs/` boleh ada, sebagai contoh).
+5. [ ] Pastikan tidak ada `sb_secret_` di file `.html` dan folder `assets/js/` (pencarian harus 0 hasil). Kata `sb_secret_` di `supabase/functions/` hanyalah nama awalan yang dicari kode, bukan kunci; biarkan.
+6. Uji sebentar di Live Server (`http://localhost:5500`): aplikasi tetap tersambung ke **arsip-dev**.
+7. Commit dan push ke `main`.
 
 Cara kerja pemilihan lingkungan di `supabase.js`:
 
@@ -316,7 +319,7 @@ Di panel DNS registrar, tambahkan:
 2. Tunggu sampai pemeriksaan DNS berhasil (centang hijau) dan sertifikat HTTPS selesai dibuat.
 3. [ ] Centang **Enforce HTTPS**.
 
-### 13e. Ganti alamat di `supabase.js`
+### 13e. Ganti alamat di `supabase.js` dan periksa `tema.js`
 
 Di `assets/js/supabase.js`, **ganti** (bukan menambah) nilai `ORIGIN_PROD`:
 
@@ -327,6 +330,7 @@ const ORIGIN_PROD = "https://arsip.contoh-sekolah.sch.id";
 - `https://`, huruf kecil, **tanpa** `/` di akhir dan tanpa path.
 - Jangan biarkan `toharizalahmad.github.io` tetap diizinkan.
 - CSP di file `.html` **tidak** perlu diubah (alamat Supabase tetap sama).
+- [ ] `assets/js/tema.js` (bagian **Preconnect**): periksa. Biasanya **tidak** perlu diubah, karena file ini tidak menyimpan alamat situs: semua alamat selain localhost otomatis memakai arsip-prod. Ubah hanya bila URL Supabase prod ikut berganti, dan samakan dengan `url` di `LINGKUNGAN.prod` (lihat langkah 8 butir 3).
 - Uji sebentar di Live Server (harus tetap tersambung ke arsip-dev), lalu commit dan push.
 
 ### 13f. Ganti `ALLOWED_ORIGINS` di arsip-prod

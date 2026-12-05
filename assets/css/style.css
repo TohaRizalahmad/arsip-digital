@@ -213,11 +213,59 @@ textarea {
    Tata letak aplikasi
    ===================================================================== */
 
-/* Sembunyikan isi sampai pengecekan login selesai (cegah "kedipan") */
-body.app:not(.siap) .utama,
-body.app:not(.siap) .sidebar,
-body.app:not(.siap) .halaman-tengah {
+/* Sebelum pengecekan login selesai: yang tampil hanya KERANGKA loading
+   (sidebar & topbar kosong + blok abu-abu). Isi halaman, menu, dan data
+   tetap tersembunyi sampai profil dari database terverifikasi
+   (layout.js menambahkan kelas "siap"). */
+body.app:not(.siap) .halaman-tengah,
+body.app:not(.siap) .kaki-halaman {
   visibility: hidden;
+}
+
+body.app:not(.siap) .konten > * {
+  display: none;
+}
+
+body.app:not(.siap) .konten::before,
+body.app:not(.siap) .sidebar:empty::before {
+  content: "";
+  display: block;
+  animation: kerangka-denyut 1.4s ease-in-out infinite;
+}
+
+/* Judul, subjudul, baris kartu ringkasan, dan satu panel besar */
+body.app:not(.siap) .konten::before {
+  height: 460px;
+  background:
+    linear-gradient(var(--garis) 0 0) 0 0 / min(260px, 70%) 28px no-repeat,
+    linear-gradient(var(--garis) 0 0) 0 42px / min(180px, 50%) 14px no-repeat,
+    linear-gradient(var(--garis) 0 0) 0 88px / 100% 104px no-repeat,
+    linear-gradient(var(--garis) 0 0) 0 216px / 100% 244px no-repeat;
+}
+
+/* Beberapa baris menu samar di sidebar */
+body.app:not(.siap) .sidebar:empty::before {
+  margin: calc(var(--tinggi-topbar) + 24px) 20px 0;
+  height: 240px;
+  background: repeating-linear-gradient(
+    var(--sidebar-hover) 0 32px,
+    transparent 32px 48px
+  );
+}
+
+/* Kerangka kecil untuk bagian yang menyusul (kartu, baris tabel) */
+.kerangka {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: var(--garis);
+  animation: kerangka-denyut 1.4s ease-in-out infinite;
+}
+
+@keyframes kerangka-denyut {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .sidebar {

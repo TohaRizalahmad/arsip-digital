@@ -5,7 +5,7 @@
 import { el, ikon, pasangLihatPassword, tombolTema } from "../utils.js";
 import { supabase } from "../supabase.js";
 import { pasangPengumumanLogin } from "../pengumuman.js";
-import { ambilSesi, masuk, catatLogin, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
+import { ambilSesi, masuk, tandaiPerluCatatLogin, tujuanSetelahLogin, PESAN_LOGIN } from "../auth.js";
 
 const param = new URLSearchParams(location.search);
 const next = param.get("next");
@@ -18,6 +18,16 @@ const pesan = document.getElementById("pesan-login");
 const info = document.getElementById("info-login");
 
 document.getElementById("login-alat").append(tombolTema());
+
+// --- Pengumuman untuk halaman login (fungsi publik, hanya judul/isi/tipe) ---
+// Dimulai paling awal dan tidak ditunggu, sekaligus membuka koneksi ke
+// Supabase sebelum user menekan Masuk.
+supabase
+  .rpc("pengumuman_login")
+  .then(({ data, error }) => {
+    if (error) return console.error(error);
+    pasangPengumumanLogin(document.getElementById("pengumuman-login"), data);
+  });
 
 // Sudah login -> langsung ke tujuan (gagal koneksi: tetap tampilkan form)
 try {
@@ -35,14 +45,6 @@ if (kode && Object.hasOwn(PESAN_LOGIN, kode)) {
   info.replaceChildren(ikon("info", 18), el("span", { text: PESAN_LOGIN[kode] }));
   info.hidden = false;
 }
-
-// --- Pengumuman untuk halaman login (fungsi publik, hanya judul/isi/tipe) ---
-supabase
-  .rpc("pengumuman_login")
-  .then(({ data, error }) => {
-    if (error) return console.error(error);
-    pasangPengumumanLogin(document.getElementById("pengumuman-login"), data);
-  });
 
 // --- Tampilkan / sembunyikan password (komponen bersama) ---
 pasangLihatPassword(inputPassword);
@@ -70,7 +72,9 @@ form.addEventListener("submit", async (e) => {
   tombolMasuk.textContent = "Memeriksa…";
   try {
     const sesi = await masuk(email, password);
-    await catatLogin();
+    // Pencatatan login dikerjakan halaman tujuan setelah sesi
+    // terverifikasi (tetap tercatat, tapi user tidak menunggu di sini)
+    tandaiPerluCatatLogin();
     location.replace(sesi.wajib_ganti_password ? "ganti-password.html" : tujuanSetelahLogin(next));
   } catch (err) {
     inputPassword.value = "";

@@ -71,10 +71,7 @@ async function mulai(sesi) {
   if (!a) return tidakDitemukan();
 
   const bolehRiwayat = sesi.peran === "operator" || sesi.peran === "kepsek";
-  const [nama, riwayat] = await Promise.all([
-    ambilNama([a.dibuat_oleh, a.diubah_oleh, a.dihapus_oleh]),
-    bolehRiwayat ? ambilRiwayat(a.id) : Promise.resolve(null),
-  ]);
+  const nama = await ambilNama([a.dibuat_oleh, a.diubah_oleh, a.dihapus_oleh]);
 
   document.title = `${a.judul} · Arsip Digital`;
   const kat = petaKategori(kategori);
@@ -171,30 +168,20 @@ async function mulai(sesi) {
   );
 
   // --- Riwayat (Log hanya untuk Operator & Kepsek, sesuai RLS log_aktivitas) ---
+  // Dimuat SETELAH isi utama tampil; sementara itu kerangka loading.
   let kartuRiwayat = null;
-  if (riwayat) {
+  if (bolehRiwayat) {
+    const kerangka = el("span", { class: "kerangka", "aria-hidden": "true" });
     kartuRiwayat = el(
       "section",
-      { class: "kartu", "aria-labelledby": "judul-riwayat" },
+      { class: "kartu", "aria-labelledby": "judul-riwayat", "aria-busy": "true" },
       el("div", { class: "kartu-kepala" }, el("h2", { id: "judul-riwayat", text: "Riwayat" })),
-      riwayat.length
-        ? el(
-            "ol",
-            { class: "linimasa" },
-            riwayat.map((l) => {
-              const u = l.pengguna;
-              return el(
-                "li",
-                {},
-                el("strong", { text: u?.nama_lengkap ?? "Sistem" }),
-                ` ${kalimatAksi(l)}`,
-                u ? el("span", { class: "sel-sub", text: labelRole(u.peran) }) : null,
-                el("time", { datetime: l.waktu, text: formatWaktu(l.waktu) }),
-              );
-            }),
-          )
-        : el("p", { class: "kosong", text: "Belum ada riwayat untuk arsip ini." }),
+      kerangka,
     );
+    ambilRiwayat(a.id).then((riwayat) => {
+      kartuRiwayat.removeAttribute("aria-busy");
+      kerangka.replaceWith(isiRiwayat(riwayat));
+    });
   }
 
   konten.replaceChildren(
@@ -307,6 +294,27 @@ async function mulai(sesi) {
     simpanPesanKilat("Arsip dipindahkan ke Tempat Sampah.");
     location.assign("arsip.html");
   }
+}
+
+/** Isi kartu Riwayat. */
+function isiRiwayat(riwayat) {
+  return riwayat.length
+    ? el(
+        "ol",
+        { class: "linimasa" },
+        riwayat.map((l) => {
+          const u = l.pengguna;
+          return el(
+            "li",
+            {},
+            el("strong", { text: u?.nama_lengkap ?? "Sistem" }),
+            ` ${kalimatAksi(l)}`,
+            u ? el("span", { class: "sel-sub", text: labelRole(u.peran) }) : null,
+            el("time", { datetime: l.waktu, text: formatWaktu(l.waktu) }),
+          );
+        }),
+      )
+    : el("p", { class: "kosong", text: "Belum ada riwayat untuk arsip ini." });
 }
 
 /** Nama & peran pengguna (profil satu unit terbaca lewat RLS). */
